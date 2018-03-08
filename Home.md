@@ -1,217 +1,624 @@
----
-Module Name: CosmosDB
-Module Guid: 7d7aeb42-8ed9-4555-b5fd-020795a5aa01
-Download Help Link:
-Help Version: 2.0.0.0
-Locale: en-US
----
+# CosmosDB PowerShell Module
 
-# CosmosDB Module
-## Description
+## Module Build Status
+
+| Branch | Build Status | Code Coverage |
+| --- | --- | --- |
+| dev | [![Build status](https://ci.appveyor.com/api/projects/status/v5wqtt63nnmkm94j/branch/dev?svg=true)](https://ci.appveyor.com/project/PlagueHO/cosmosdb/branch/dev) | [![codecov](https://codecov.io/gh/PlagueHO/CosmosDB/branch/dev/graph/badge.svg)](https://codecov.io/gh/PlagueHO/CosmosDB/branch/dev) |
+| master | [![Build status](https://ci.appveyor.com/api/projects/status/v5wqtt63nnmkm94j/branch/master?svg=true)](https://ci.appveyor.com/project/PlagueHO/cosmosdb/branch/master) | [![codecov](https://codecov.io/gh/PlagueHO/CosmosDB/branch/master/graph/badge.svg)](https://codecov.io/gh/PlagueHO/CosmosDB/branch/master) |
+
+## Table of Contents
+
+- [Introduction](#introduction)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Getting Started](#getting-started)
+  - [Working with Contexts](#working-with-contexts)
+    - [Create a Context specifying the Key Manually](#create-a-context-specifying-the-key-manually)
+    - [Use CosmosDB Module to Retrieve Key from Azure Management Portal](#use-cosmosdb-module-to-retrieve-key-from-azure-management-portal)
+    - [Create a Context for a CosmosDB Emulator](#create-a-context-for-a-cosmosdb-emulator)
+  - [Working with Databases](#working-with-databases)
+  - [Working with Offers](#working-with-offers)
+  - [Working with Collections](#working-with-collections)
+    - [Creating a Collection with a custom Indexing Policy](#creating-a-collection-with-a-custom-indexing-policy)
+  - [Working with Documents](#working-with-documents)
+    -[Working with Documents in a Partitioned Collection](#working-with-documents-in-a-partitioned-collection)
+  - [Working with Attachments](#working-with-attachments)
+  - [Working with Users](#working-with-users)
+  - [Stored Procedures](#working-with-stored-procedures)
+  - [Working with Triggers](#working-with-triggers)
+  - [Working with User Defined Functions](#working-with-user-defined-functions)
+- [Contributing](#contributing)
+- [Cmdlets](#cmdlets)
+- [Change Log](#change-log)
+- [Links](#links)
+
+## Introduction
+
 This PowerShell module provides cmdlets for working with Azure Cosmos DB.
 
-## CosmosDB Cmdlets
-### [ConvertTo-CosmosDbTokenDateString](ConvertTo-CosmosDbTokenDateString.md)
-Convert a DateTime object into the format required for use
-in a CosmosDB Authorization Token and request header.
+The CosmosDB PowerShell module enables management of:
 
-### [Get-CosmosDbAttachment](Get-CosmosDbAttachment.md)
-Return the attachments for a CosmosDB document.
+- [Attachments](#working-with-attachments)
+- [Collections](#working-with-collections)
+- [Databases](#working-with-databases)
+- [Documents](#working-with-documents)
+- [Offers](#working-with-offers)
+- [Permissions](#working-with-permissions)
+- [Stored Procedures](#working-with-stored-procedures)
+- [Triggers](#working-with-triggers)
+- [User Defined Functions](#working-with-user-defined-functions)
+- [Users](#working-with-users)
 
-### [Get-CosmosDbAttachmentResourcePath](Get-CosmosDbAttachmentResourcePath.md)
-Return the resource path for an attachment object.
+The module uses the CosmosDB (DocumentDB) Rest APIs.
 
-### [Get-CosmosDbCollection](Get-CosmosDbCollection.md)
-Return the collections in a CosmosDB database.
+For more information on the CosmosDB Rest APIs, see [this link](https://docs.microsoft.com/en-us/rest/api/documentdb/restful-interactions-with-documentdb-resources).
 
-### [Get-CosmosDbCollectionResourcePath](Get-CosmosDbCollectionResourcePath.md)
-Return the resource path for a collection object.
+## Requirements
 
-### [Get-CosmosDbDatabase](Get-CosmosDbDatabase.md)
-Return the databases in a CosmosDB account.
+This module supports the following:
 
-### [Get-CosmosDbDatabaseResourcePath](Get-CosmosDbDatabaseResourcePath.md)
-Return the resource path for a database object.
+- Windows PowerShell 5.x:
+  - **AzureRM.Profile** and **AzureRM.Resources** PowerShell modules
+    are required if using `New-CosmosDbContext -ResourceGroup $resourceGroup`
 
-### [Get-CosmosDbDocument](Get-CosmosDbDocument.md)
-Return the documents for a CosmosDB database collection.
+or:
 
-### [Get-CosmosDbDocumentResourcePath](Get-CosmosDbDocumentResourcePath.md)
-Return the resource path for a document object.
+- PowerShell Core 6.x:
+  - **AzureRM.NetCore.Profile** and **AzureRM.NetCore.Resources** PowerShell
+    modules are required if using `New-CosmosDbContext -ResourceGroup $resourceGroup`
 
-### [Get-CosmosDbOffer](Get-CosmosDbOffer.md)
-Return the offers in a CosmosDB account.
+## Installation
 
-### [Get-CosmosDbOfferResourcePath](Get-CosmosDbOfferResourcePath.md)
-Return the resource path for a offer object.
+To install the module from PowerShell Gallery, use the PowerShell Cmdlet:
 
-### [Get-CosmosDbPermission](Get-CosmosDbPermission.md)
-Return the permissions for a CosmosDB database user.
+```powershell
+Install-Module -Name CosmosDB
+```
 
-### [Get-CosmosDbPermissionResourcePath](Get-CosmosDbPermissionResourcePath.md)
-Return the resource path for a permission object.
+## Getting Started
 
-### [Get-CosmosDbStoredProcedure](Get-CosmosDbStoredProcedure.md)
-Return the stored procedures for a CosmosDB database collection.
+The easiest way to use this module is to first create a context
+object using the `New-CosmosDbContext` cmdlet which you can then
+use to pass to the other CosmosDB cmdlets in the module.
 
-### [Get-CosmosDbStoredProcedureResourcePath](Get-CosmosDbStoredProcedureResourcePath.md)
-Execute a new stored procedure for a collection in a CosmosDB
-database.
+To create the context object you will either need access to the
+primary primary or secondary keys from your CosmosDB account or allow
+the CosmosDB module to retrieve the keys directly from the Azure
+management portal for you.
 
-### [Get-CosmosDbTrigger](Get-CosmosDbTrigger.md)
-Return the triggers for a CosmosDB database collection.
+### Working with Contexts
 
-### [Get-CosmosDbTriggerResourcePath](Get-CosmosDbTriggerResourcePath.md)
-Return the resource path for a trigger object.
+#### Create a Context specifying the Key Manually
 
-### [Get-CosmosDbUri](Get-CosmosDbUri.md)
-Return the URI of the CosmosDB that Rest APIs requests will
-be sent to.
+First convert your key into a secure string:
 
-### [Get-CosmosDbUser](Get-CosmosDbUser.md)
-Return the users in a CosmosDB database.
+```powershell
+$primaryKey = ConvertTo-SecureString -String 'GFJqJesi2Rq910E0G7P4WoZkzowzbj23Sm9DUWFX0l0P8o16mYyuaZBN00Nbtj9F1QQnumzZKSGZwknXGERrlA==' -AsPlainText -Force
+```
 
-### [Get-CosmosDbUserDefinedFunction](Get-CosmosDbUserDefinedFunction.md)
-Return the user defined functions for a CosmosDB database collection.
+Use the key secure string, Azure CosmosDB account name and database to
+create a context variable:
 
-### [Get-CosmosDbUserDefinedFunctionResourcePath](Get-CosmosDbUserDefinedFunctionResourcePath.md)
-Return the resource path for a user defined function object.
+```powershell
+$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey
+```
 
-### [Get-CosmosDbUserResourcePath](Get-CosmosDbUserResourcePath.md)
-Return the resource path for a user object.
+#### Use CosmosDB Module to Retrieve Key from Azure Management Portal
 
-### [Invoke-CosmosDbRequest](Invoke-CosmosDbRequest.md)
-Execute a new request to a CosmosDB REST endpoint.
+To create a context object so that the CosmosDB module retrieves the
+primary or secondary key from the Azure Management Portal, use the
+following command:
 
-### [Invoke-CosmosDbStoredProcedure](Invoke-CosmosDbStoredProcedure.md)
-Execute a new stored procedure for a collection in a CosmosDB database.
+```powershell
+$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -ResourceGroup 'MyCosmosDbResourceGroup' -MasterKeyType 'SecondaryMasterKey'
+```
 
-### [New-CosmosDbAttachment](New-CosmosDbAttachment.md)
-Create a new attachment for a document in a CosmosDB database.
+_Note: if PowerShell is not connected to Azure then an interactive
+Azure login will be initiated. If PowerShell is already connected to
+an account that doesn't contain the CosmosDB you wish to connect to then
+you will first need to connect to the correct account using the
+`Add-AzureRmAccount` cmdlet._
 
-### [New-CosmosDbAuthorizationToken](New-CosmosDbAuthorizationToken.md)
-Create a new Authorization Token to be used with in a
-Rest API request to CosmosDB.
+#### Create a Context for a CosmosDB Emulator
 
-### [New-CosmosDbCollection](New-CosmosDbCollection.md)
-{{Manually Enter New-CosmosDbCollection Description Here}}
+Microsoft provides a [CosmosDB emulator](https://docs.microsoft.com/en-us/azure/cosmos-db/local-emulator) that
+you can run locally to enable testing and debugging scenarios. To create
+a context for a CosmosDB emulator installed on the localhost use the
+following command:
 
-### [New-CosmosDbCollectionExcludedPath](New-CosmosDbCollectionExcludedPath.md)
-{{Manually Enter New-CosmosDbCollectionExcludedPath Description Here}}
+```powershell
+$cosmosDbContext = New-CosmosDbContext -Emulator -Database 'MyDatabase'
+```
 
-### [New-CosmosDbCollectionIncludedPath](New-CosmosDbCollectionIncludedPath.md)
-{{Manually Enter New-CosmosDbCollectionIncludedPath Description Here}}
+### Working with Databases
 
-### [New-CosmosDbCollectionIncludedPathIndex](New-CosmosDbCollectionIncludedPathIndex.md)
-{{Manually Enter New-CosmosDbCollectionIncludedPathIndex Description Here}}
+Get a list of databases in the CosmosDB account:
 
-### [New-CosmosDbCollectionIndexingPolicy](New-CosmosDbCollectionIndexingPolicy.md)
-{{Manually Enter New-CosmosDbCollectionIndexingPolicy Description Here}}
+```powershell
+Get-CosmosDbDatabase -Context $cosmosDbContext
+```
 
-### [New-CosmosDbContext](New-CosmosDbContext.md)
-{{Manually Enter New-CosmosDbContext Description Here}}
+Get the specified database from the CosmosDB account:
 
-### [New-CosmosDbDatabase](New-CosmosDbDatabase.md)
-{{Manually Enter New-CosmosDbDatabase Description Here}}
+```powershell
+Get-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase'
+```
 
-### [New-CosmosDbDocument](New-CosmosDbDocument.md)
-{{Manually Enter New-CosmosDbDocument Description Here}}
+### Working with Offers
 
-### [New-CosmosDbPermission](New-CosmosDbPermission.md)
-{{Manually Enter New-CosmosDbPermission Description Here}}
+Get a list of offers in the CosmosDB account:
 
-### [New-CosmosDbStoredProcedure](New-CosmosDbStoredProcedure.md)
-{{Manually Enter New-CosmosDbStoredProcedure Description Here}}
+```powershell
+Get-CosmosDbOffer -Context $cosmosDbContext
+```
 
-### [New-CosmosDbTrigger](New-CosmosDbTrigger.md)
-{{Manually Enter New-CosmosDbTrigger Description Here}}
+Query the offers in the CosmosDB account:
 
-### [New-CosmosDbUser](New-CosmosDbUser.md)
-{{Manually Enter New-CosmosDbUser Description Here}}
+```powershell
+Get-CosmosDbOffer -Context $cosmosDbContext -Query 'SELECT * FROM root WHERE (root["id"] = "lyiu")'
+```
 
-### [New-CosmosDbUserDefinedFunction](New-CosmosDbUserDefinedFunction.md)
-{{Manually Enter New-CosmosDbUserDefinedFunction Description Here}}
+Update an existing V2 offer to set a different throughput:
 
-### [New-CosmosDbInvalidArgumentException](New-CosmosDbInvalidArgumentException.md)
-{{Manually Enter New-CosmosDbInvalidArgumentException Description Here}}
+```powershell
+Get-CosmosDbOffer -Context $cosmosDbContext -Id 'lyiu' |
+    Set-CosmosDbOffer -Context $cosmosDbContext -OfferThroughput 1000 -OfferIsRUPerMinuteThroughputEnabled $true
+```
 
-### [New-CosmosDbInvalidOperationException](New-CosmosDbInvalidOperationException.md)
-{{Manually Enter New-CosmosDbInvalidOperationException Description Here}}
+Update all existing V2 offers to set a different throughput:
 
-### [Remove-CosmosDbAttachment](Remove-CosmosDbAttachment.md)
-{{Manually Enter Remove-CosmosDbAttachment Description Here}}
+```powershell
+Get-CosmosDbOffer -Context $cosmosDbContext -Query 'SELECT * FROM root WHERE (root["offerVersion"] = "V2")' |
+    Set-CosmosDbOffer -Context $cosmosDbContext -OfferThroughput 10000 -OfferIsRUPerMinuteThroughputEnabled $false
+```
 
-### [Remove-CosmosDbCollection](Remove-CosmosDbCollection.md)
-{{Manually Enter Remove-CosmosDbCollection Description Here}}
+### Working with Collections
 
-### [Remove-CosmosDbDatabase](Remove-CosmosDbDatabase.md)
-{{Manually Enter Remove-CosmosDbDatabase Description Here}}
+Get a list of collections in a database:
 
-### [Remove-CosmosDbDocument](Remove-CosmosDbDocument.md)
-{{Manually Enter Remove-CosmosDbDocument Description Here}}
+```powershell
+Get-CosmosDbCollection -Context $cosmosDbContext
+```
 
-### [Remove-CosmosDbPermission](Remove-CosmosDbPermission.md)
-{{Manually Enter Remove-CosmosDbPermission Description Here}}
+Create a collection in the database with the offer throughput of 2500 RU/s:
 
-### [Remove-CosmosDbStoredProcedure](Remove-CosmosDbStoredProcedure.md)
-{{Manually Enter Remove-CosmosDbStoredProcedure Description Here}}
+```powershell
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -OfferThroughput 2500
+```
 
-### [Remove-CosmosDbTrigger](Remove-CosmosDbTrigger.md)
-{{Manually Enter Remove-CosmosDbTrigger Description Here}}
+Create a collection in the database with the partition key 'account' and
+the offer throughput of 50000 RU/s:
 
-### [Remove-CosmosDbUser](Remove-CosmosDbUser.md)
-{{Manually Enter Remove-CosmosDbUser Description Here}}
+```powershell
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'PartitionedCollection' -PartitionKey 'account' -OfferThroughput 50000
+```
 
-### [Remove-CosmosDbUserDefinedFunction](Remove-CosmosDbUserDefinedFunction.md)
-{{Manually Enter Remove-CosmosDbUserDefinedFunction Description Here}}
+Get a specified collection from a database:
 
-### [Set-CosmosDbAttachment](Set-CosmosDbAttachment.md)
-{{Manually Enter Set-CosmosDbAttachment Description Here}}
+```powershell
+Get-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection'
+```
 
-### [Set-CosmosDbAttachmentType](Set-CosmosDbAttachmentType.md)
-{{Manually Enter Set-CosmosDbAttachmentType Description Here}}
+Delete a collection from the database:
 
-### [Set-CosmosDbCollectionType](Set-CosmosDbCollectionType.md)
-{{Manually Enter Set-CosmosDbCollectionType Description Here}}
+```powershell
+Remove-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection'
+```
 
-### [Set-CosmosDbDatabaseType](Set-CosmosDbDatabaseType.md)
-{{Manually Enter Set-CosmosDbDatabaseType Description Here}}
+#### Creating a Collection with a custom Indexing Policy
 
-### [Set-CosmosDbDocument](Set-CosmosDbDocument.md)
-{{Manually Enter Set-CosmosDbDocument Description Here}}
+You can create a collection with a custom indexing policy by assembling
+an Indexing Policy object using the functions:
 
-### [Set-CosmosDbDocumentType](Set-CosmosDbDocumentType.md)
-{{Manually Enter Set-CosmosDbDocumentType Description Here}}
+- New-CosmosDbCollectionIncludedPathIndex
+- New-CosmosDbCollectionIncludedPath
+- New-CosmosDbCollectionExcludedPath
+- New-CosmosDbCollectionIndexingPolicy
 
-### [Set-CosmosDbOffer](Set-CosmosDbOffer.md)
-{{Manually Enter Set-CosmosDbOffer Description Here}}
+For example, to create a string range and number range index on the '/*'
+path using consistent indexing mode with no excluded paths:
 
-### [Set-CosmosDbOfferType](Set-CosmosDbOfferType.md)
-{{Manually Enter Set-CosmosDbOfferType Description Here}}
+```powershell
+$indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String -Precision -1
+$indexNumberRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType Number -Precision -1
+$indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange, $indexNumberRange
+$indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'account' -IndexingPolicy $indexingPolicy
+```
 
-### [Set-CosmosDbPermissionType](Set-CosmosDbPermissionType.md)
-{{Manually Enter Set-CosmosDbPermissionType Description Here}}
+For more information on how CosmosDB indexes documents, see [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/indexing-policies).
 
-### [Set-CosmosDbStoredProcedure](Set-CosmosDbStoredProcedure.md)
-{{Manually Enter Set-CosmosDbStoredProcedure Description Here}}
+### Working with Documents
 
-### [Set-CosmosDbStoredProcedureType](Set-CosmosDbStoredProcedureType.md)
-{{Manually Enter Set-CosmosDbStoredProcedureType Description Here}}
+Create 10 new documents in a collection in the database:
 
-### [Set-CosmosDbTrigger](Set-CosmosDbTrigger.md)
-{{Manually Enter Set-CosmosDbTrigger Description Here}}
+```powershell
+0..9 | Foreach-Object {
+    $document = @"
+{
+    `"id`": `"$([Guid]::NewGuid().ToString())`",
+    `"content`": `"Some string`",
+    `"more`": `"Some other string`"
+}
+"@
+New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document
+}
+```
 
-### [Set-CosmosDbTriggerType](Set-CosmosDbTriggerType.md)
-{{Manually Enter Set-CosmosDbTriggerType Description Here}}
+Get the first 5 documents from the collection in the database:
 
-### [Set-CosmosDbUser](Set-CosmosDbUser.md)
-{{Manually Enter Set-CosmosDbUser Description Here}}
+```powershell
+$resultHeaders = ''
+$documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -MaxItemCount 5 -ResultHeaders $resultHeaders
+$continuationToken = $resultHeaders.value.'x-ms-continuation'
+```
 
-### [Set-CosmosDbUserDefinedFunction](Set-CosmosDbUserDefinedFunction.md)
-{{Manually Enter Set-CosmosDbUserDefinedFunction Description Here}}
+Get the next document from a collection in the database using
+the continuation token found in the headers from the previous
+request:
 
-### [Set-CosmosDbUserDefinedFunctionType](Set-CosmosDbUserDefinedFunctionType.md)
-{{Manually Enter Set-CosmosDbUserDefinedFunctionType Description Here}}
+```powershell
+$documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -MaxItemCount 5 -ContinuationToken $continuationToken
+```
 
-### [Set-CosmosDbUserType](Set-CosmosDbUserType.md)
-{{Manually Enter Set-CosmosDbUserType Description Here}}
+Replace the content of a document in a collection in the database:
+
+```powershell
+$newDocument = @"
+{
+    `"id`": `"$($documents[0].id)`",
+    `"content`": `"New string`",
+    `"more`": `"Another new string`"
+}
+"@
+Set-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -DocumentBody $newDocument
+```
+
+Return a document with a specific Id from a collection in
+the database:
+
+```powershell
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id
+```
+
+Querying a collection in a database:
+
+```powershell
+$query = "SELECT * FROM customers c WHERE (c.id = 'user@contoso.com')"
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Query $query
+```
+
+Querying a collection in a database using a parameterized query:
+
+```powershell
+$query = "SELECT * FROM customers c WHERE (c.id = @id)"
+$queryParameters = @(
+    @{ name = "@id"; value="user@contoso.com"; }
+)
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Query $query -QueryParameters $queryParameters
+```
+
+Delete a document from a collection in the database:
+
+```powershell
+Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id
+```
+
+#### Working with Documents in a Partitioned Collection
+
+Creating a document in a collection that has a Partition Key requires the
+`PartitionKey` parameter to be specified for the document:
+
+```powershell
+$document = @"
+{
+    `"id`": `"en-us`",
+    `"locale`": `"English (US)`"
+}
+"@
+New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'PartitionedCollection' -DocumentBody $document -PartitionKey 'en-us'
+```
+
+Get a document from a partitioned collection with a specific Id:
+
+```powershell
+$document = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'PartitionedCollection' -Id 'en-us' -PartitionKey 'en-us'
+```
+
+Delete a document from a partitioned collection in the database:
+
+```powershell
+Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'PartitionedCollection' -Id 'en-us' -PartitionKey 'en-us'
+```
+
+### Working with Attachments
+
+Create an attachment on a document in a collection:
+
+```powershell
+New-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -Id 'image_1' -ContentType 'image/jpg' -Media 'www.bing.com'
+```
+
+Get _all_ attachments for a document in a collection:
+
+```powershell
+Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id
+```
+
+Get an attachment by Id for a document in a collection:
+
+```powershell
+Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -Id 'image_1'
+```
+
+Rename an attachment for a document in a collection:
+
+```powershell
+Set-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -Id 'image_1' -NewId 'Image_2'
+```
+
+Delete an attachment from a document in collection:
+
+```powershell
+Remove-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -Id 'Image_2'
+```
+
+### Working with Users
+
+Get a list of users in the database:
+
+```powershell
+Get-CosmosDbUser -Context $cosmosDbContext
+```
+
+Create a user in the database:
+
+```powershell
+New-CosmosDbUser -Context $cosmosDbContext -Id 'MyApplication'
+```
+
+Delete a user from the database:
+
+```powershell
+Remove-CosmosDbUser -Context $cosmosDbContext -Id 'MyApplication'
+```
+
+### Working with Permissions
+
+Get a list of permissions for a user in the database:
+
+```powershell
+Get-CosmosDbPermission -Context $cosmosDbContext -UserId 'MyApplication'
+```
+
+Create a permission for a user in the database with read access to a collection:
+
+```powershell
+$collectionId = Get-CosmosDbCollectionResourcePath -Database 'MyDatabase' -Id 'MyNewCollection'
+New-CosmosDbPermission -Context $cosmosDbContext -UserId 'MyApplication' -Id 'r_mynewcollection' -Resource $$collectionId -PermissionMode Read
+```
+
+Remove a permission for a user from the database:
+
+```powershell
+Remove-CosmosDbPermission -Context $cosmosDbContext -UserId 'MyApplication' -Id 'r_mynewcollection'
+```
+
+### Working with Triggers
+
+Get a list of triggers for a collection in the database:
+
+```powershell
+Get-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection'
+```
+
+Create a trigger for a collection in the database that executes after all operations:
+
+```powershell
+$Body = @'
+function updateMetadata() {
+    var context = getContext();
+    var collection = context.getCollection();
+    var response = context.getResponse();
+    var createdDocument = response.getBody();
+
+    // query for metadata document
+    var filterQuery = 'SELECT * FROM root r WHERE r.id = "_metadata"';
+    var accept = collection.queryDocuments(collection.getSelfLink(), filterQuery, updateMetadataCallback);
+    if(!accept) throw "Unable to update metadata, abort";
+
+    function updateMetadataCallback(err, documents, responseOptions) {
+        if(err) throw new Error("Error" + err.message);
+
+        if(documents.length != 1) throw 'Unable to find metadata document';
+        var metadataDocument = documents[0];
+
+        // update metadata
+        metadataDocument.createdDocuments += 1;
+        metadataDocument.createdNames += " " + createdDocument.id;
+
+        var accept = collection.replaceDocument(metadataDocument._self, metadataDocument, function(err, docReplaced) {
+            if(err) throw "Unable to update metadata, abort";
+        });
+
+        if(!accept) throw "Unable to update metadata, abort";
+        return;
+    }
+}
+'@
+New-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -TriggerBody $Body -TriggerOperation All -TriggerType Post
+```
+
+Update an existing trigger for a collection in the database to execute before
+all operations:
+
+```powershell
+$Body = @'
+function updateMetadata() {
+    var context = getContext();
+    var collection = context.getCollection();
+    var response = context.getResponse();
+    var createdDocument = response.getBody();
+
+    // query for metadata document
+    var filterQuery = 'SELECT * FROM root r WHERE r.id = "_metadata"';
+    var accept = collection.queryDocuments(collection.getSelfLink(), filterQuery, updateMetadataCallback);
+    if(!accept) throw "Unable to update metadata, abort";
+
+    function updateMetadataCallback(err, documents, responseOptions) {
+        if(err) throw new Error("Error" + err.message);
+
+        if(documents.length != 1) throw 'Unable to find metadata document';
+        var metadataDocument = documents[0];
+
+        // update metadata
+        metadataDocument.createdDocuments += 1;
+        metadataDocument.createdNames += " " + createdDocument.id;
+
+        var accept = collection.replaceDocument(metadataDocument._self, metadataDocument, function(err, docReplaced) {
+            if(err) throw "Unable to update metadata, abort";
+        });
+
+        if(!accept) throw "Unable to update metadata, abort";
+        return;
+    }
+}
+'@
+New-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -Body $Body -TriggerOperation All -TriggerType Pre
+```
+
+Remove a trigger for a collection from the database:
+
+```powershell
+Remove-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger'
+```
+
+### Working with Stored Procedures
+
+Get a list of stored procedures for a collection in the database:
+
+```powershell
+Get-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection'
+```
+
+Create a stored procedure for a collection in the database:
+
+```powershell
+$Body = @'
+function () {
+    var context = getContext();
+    var response = context.getResponse();
+
+    response.setBody("Hello, World");
+}
+'@
+New-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $Body
+```
+
+Update an existing stored procedure for a collection in the database:
+
+```powershell
+$Body = @'
+function (personToGreet) {
+    var context = getContext();
+    var response = context.getResponse();
+
+    response.setBody("Hello, " + personToGreet);
+}
+'@
+New-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $Body
+```
+
+Execute a stored procedure for a collection from the database:
+
+```powershell
+Invoke-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureParameters @('PowerShell')
+```
+
+Remove a stored procedure for a collection from the database:
+
+```powershell
+Remove-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld'
+```
+
+### Working with User Defined Functions
+
+Get a list of user defined functions for a collection in the database:
+
+```powershell
+Get-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection'
+```
+
+Create a user defined function for a collection in the database:
+
+```powershell
+$Body = @'
+function tax(income) {
+    if(income == undefined) throw 'no input';
+    if (income < 1000)
+        return income * 0.1;
+    else if (income < 10000)
+        return income * 0.2;
+    else
+        return income * 0.4;
+}
+'@
+New-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -UserDefinedFunctionBody $Body
+```
+
+Update an existing user defined function for a collection in the database:
+
+```powershell
+$Body = @'
+function tax(income) {
+    if(income == undefined) throw 'no input';
+    if (income < 1000)
+        return income * 0.2;
+    else if (income < 10000)
+        return income * 0.3;
+    else
+        return income * 0.4;
+}
+'@
+New-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -Body $Body
+```
+
+Remove a user defined function for a collection from the database:
+
+```powershell
+Remove-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax'
+```
+
+## Contributing
+
+If you wish to contribute to this project, please read the [Contributing.md](/.github/CONTRIBUTING.md)
+document first. We would be very grateful of any contributions.
+
+## Cmdlets
+
+Full details of the cmdlets contained in this module can be found in
+the [docs](/docs/) folder.
+
+A list of Cmdlets in the CosmosDB module can be found by running the
+following PowerShell commands:
+
+```PowerShell
+Import-Module CosmosDB
+Get-Command -Module CosmosDB
+```
+
+Help on individual Cmdlets can be found in the built-in Cmdlet help:
+
+```PowerShell
+Get-Help -Name Get-CosmosDBUser
+```
+
+## Change Log
+
+For a list of changes to versions, see the [CHANGELOG.md](CHANGELOG.md) file.
+
+## Links
+
+- [GitHub Repository](https://github.com/PlagueHO/CosmosDB/)
+- [Blog](https://dscottraynsford.wordpress.com/)
