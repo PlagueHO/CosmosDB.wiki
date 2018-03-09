@@ -38,10 +38,10 @@ This cmdlet will update an offer resource in CosmosDB.
 ### Example 1
 
 ```powershell
-PS C:\> {{ Add example code here }}
+Get-CosmosDbOffer -Context $cosmosDbContext -Id 'lyiu' | Set-CosmosDbOffer -Context $cosmosDbContext -OfferThroughput 1000 -OfferIsRUPerMinuteThroughputEnabled $true
 ```
 
-{{ Add example description here }}
+Update an existing V2 offer with the Id 'lyiu' to set a different throughput.
 
 ## PARAMETERS
 
@@ -72,22 +72,6 @@ Parameter Sets: Account
 Aliases:
 
 Required: True
-Position: Named
-Default value: None
-Accept pipeline input: False
-Accept wildcard characters: False
-```
-
-### -Database
-
-{{Fill Database Description}}
-
-```yaml
-Type: String
-Parameter Sets: (All)
-Aliases:
-
-Required: False
 Position: Named
 Default value: None
 Accept pipeline input: False

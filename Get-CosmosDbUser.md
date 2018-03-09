@@ -38,10 +38,18 @@ Id will be returned, otherwise all users will be returned.
 ### Example 1
 
 ```powershell
-PS C:\> {{ Add example code here }}
+PS C:\> Get-CosmosDbUser -Context $cosmosDbContext
 ```
 
-{{ Add example description here }}
+Get a list of users from the database.
+
+### Example 2
+
+```powershell
+PS C:\> Get-CosmosDbUser -Context $cosmosDbContext -Id 'Mary'
+```
+
+Get a the user with Id 'Mary' from the database.
 
 ## PARAMETERS
 

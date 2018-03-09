@@ -28,10 +28,10 @@ by an API call.
 ### Example 1
 
 ```powershell
-PS C:\> {{ Add example code here }}
+PS C:\> Set-CosmosDbDocumentType -Document $document
 ```
 
-{{ Add example description here }}
+Apply the document data type to the object provided document.
 
 ## PARAMETERS
 

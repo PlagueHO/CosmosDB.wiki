@@ -28,10 +28,11 @@ stored procedure object.
 ### Example 1
 
 ```powershell
-PS C:\> {{ Add example code here }}
+PS C:\> Get-CosmosDbStoredProcedureResourcePath -Database 'MyDatabase' -CollectionId 'MyCollection' -Id 'sp_batch'
 ```
 
-{{ Add example description here }}
+Generate a resource path for stored procedure with Id 'sp_batch'
+in collection 'MyCollection' in database 'MyDatabase'.
 
 ## PARAMETERS
 
