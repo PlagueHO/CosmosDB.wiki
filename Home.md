@@ -1,3 +1,9 @@
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/PlagueHO/CosmosDB/blob/dev/LICENSE)
+[![Documentation - CosmosDB](https://img.shields.io/badge/Documentation-CosmosDB-blue.svg)](https://github.com/PlagueHO/CosmosDB/wiki)
+[![PowerShell Gallery - CosmosDB](https://img.shields.io/badge/PowerShell%20Gallery-CosmosDB-blue.svg)](https://www.powershellgallery.com/packages/CosmosDB)
+[![Minimum Supported PowerShell Version](https://img.shields.io/badge/PowerShell-4.0-blue.svg)](https://github.com/PlagueHO/CosmosDB)
+[![Minimum Supported PowerShell Core Version](https://img.shields.io/badge/PowerShell_Core-6.0-blue.svg)](https://github.com/PlagueHO/CosmosDB)
+
 # CosmosDB PowerShell Module
 
 ## Module Build Status
@@ -17,17 +23,21 @@
     - [Create a Context specifying the Key Manually](#create-a-context-specifying-the-key-manually)
     - [Use CosmosDB Module to Retrieve Key from Azure Management Portal](#use-cosmosdb-module-to-retrieve-key-from-azure-management-portal)
     - [Create a Context for a CosmosDB Emulator](#create-a-context-for-a-cosmosdb-emulator)
+    - [Create a Context from Resource Authorization Tokens](#create-a-Context-from-resource-authorization-tokens)
   - [Working with Databases](#working-with-databases)
   - [Working with Offers](#working-with-offers)
   - [Working with Collections](#working-with-collections)
     - [Creating a Collection with a custom Indexing Policy](#creating-a-collection-with-a-custom-indexing-policy)
+    - [Update an existing Collection with a new Indexing Policy](#update-an-existing-collection-with-a-new-indexing-policy)
   - [Working with Documents](#working-with-documents)
-    -[Working with Documents in a Partitioned Collection](#working-with-documents-in-a-partitioned-collection)
+    - [Working with Documents in a Partitioned Collection](#working-with-documents-in-a-partitioned-collection)
+  - [Using Resource Authorization Tokens](#using-resource-authorization-tokens)
   - [Working with Attachments](#working-with-attachments)
   - [Working with Users](#working-with-users)
   - [Stored Procedures](#working-with-stored-procedures)
   - [Working with Triggers](#working-with-triggers)
   - [Working with User Defined Functions](#working-with-user-defined-functions)
+  - [How to Handle Exceeding Provisioned Throughput](#how-to-handle-exceeding-provisioned-throughput)
 - [Contributing](#contributing)
 - [Cmdlets](#cmdlets)
 - [Change Log](#change-log)
@@ -131,7 +141,19 @@ following command:
 $cosmosDbContext = New-CosmosDbContext -Emulator -Database 'MyDatabase'
 ```
 
+#### Create a Context from Resource Authorization Tokens
+
+See the section [Using Resource Authorization Tokens](#using-resource-authorization-tokens)
+for instructions on how to create a Context object containing one or more _Resource
+Authorization Tokens_.
+
 ### Working with Databases
+
+Create a new database in the CosmosDB account:
+
+```powershell
+New-CosmosDbDatabase -Context $cosmosDbContext -Id 'AnotherDatabase'
+```
 
 Get a list of databases in the CosmosDB account:
 
@@ -216,18 +238,33 @@ an Indexing Policy object using the functions:
 - New-CosmosDbCollectionExcludedPath
 - New-CosmosDbCollectionIndexingPolicy
 
-For example, to create a string range and number range index on the '/*'
-path using consistent indexing mode with no excluded paths:
+For example, to create a string range, a number range index and a point
+spatial index on the '/*' path using consistent indexing mode with no
+excluded paths:
 
 ```powershell
 $indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String -Precision -1
 $indexNumberRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType Number -Precision -1
-$indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange, $indexNumberRange
+$indexNumberSpatial = New-CosmosDbCollectionIncludedPathIndex -Kind Spatial -DataType Point
+$indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange, $indexNumberRange, $indexNumberSpatial
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
 New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'account' -IndexingPolicy $indexingPolicy
 ```
 
 For more information on how CosmosDB indexes documents, see [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/indexing-policies).
+
+#### Update an existing Collection with a new Indexing Policy
+
+You can update an existing collection with a custom indexing policy by
+assembling an Indexing Policy using the method in the previous section
+and then applying it using the `Set-CosmosDbCollection` function:
+
+```powershell
+$indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String -Precision -1
+$indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange
+$indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
+Set-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -IndexingPolicy $indexingPolicy
+```
 
 ### Working with Documents
 
@@ -254,7 +291,7 @@ $documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNew
 $continuationToken = $resultHeaders.value.'x-ms-continuation'
 ```
 
-Get the next document from a collection in the database using
+Get the next 5 documents from a collection in the database using
 the continuation token found in the headers from the previous
 request:
 
@@ -375,13 +412,13 @@ Get-CosmosDbUser -Context $cosmosDbContext
 Create a user in the database:
 
 ```powershell
-New-CosmosDbUser -Context $cosmosDbContext -Id 'MyApplication'
+New-CosmosDbUser -Context $cosmosDbContext -Id 'dscottraynsford@contoso.com'
 ```
 
 Delete a user from the database:
 
 ```powershell
-Remove-CosmosDbUser -Context $cosmosDbContext -Id 'MyApplication'
+Remove-CosmosDbUser -Context $cosmosDbContext -Id 'dscottraynsford@contoso.com'
 ```
 
 ### Working with Permissions
@@ -389,20 +426,77 @@ Remove-CosmosDbUser -Context $cosmosDbContext -Id 'MyApplication'
 Get a list of permissions for a user in the database:
 
 ```powershell
-Get-CosmosDbPermission -Context $cosmosDbContext -UserId 'MyApplication'
+Get-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com'
 ```
 
 Create a permission for a user in the database with read access to a collection:
 
 ```powershell
 $collectionId = Get-CosmosDbCollectionResourcePath -Database 'MyDatabase' -Id 'MyNewCollection'
-New-CosmosDbPermission -Context $cosmosDbContext -UserId 'MyApplication' -Id 'r_mynewcollection' -Resource $$collectionId -PermissionMode Read
+New-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com' -Id 'r_mynewcollection' -Resource $collectionId -PermissionMode Read
 ```
 
 Remove a permission for a user from the database:
 
 ```powershell
-Remove-CosmosDbPermission -Context $cosmosDbContext -UserId 'MyApplication' -Id 'r_mynewcollection'
+Remove-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com' -Id 'r_mynewcollection'
+```
+
+### Using Resource Authorization Tokens
+
+Cosmos DB supports using _resource authorization tokens_ to grant
+access to individual resources (eg. documents, collections, triggers)
+to a specific user. A user in this context can also be used to represent
+an application that needs access to specific data.
+This can be used to reduce the need to provide access to master keys
+to end users.
+
+To use a resource authorization token, first a permission must be assigned
+to the user for the resource using the `New-CosmosDbPermission`. A user
+can be created using the `New-CosmosDbUser` function.
+
+**Note: By default, Resource Authorization Tokens expire after an hour.
+This can be extended to a maximum of 5 hours or reduced to minimum of 10
+minutes. Use the `TokenExpiry` parameter to control the length of time
+that the resource authorization tokens will be valid for.**
+
+The typical pattern for using _resource authorization tokens_ is to
+have a **token broker app** that provides some form of user authentication
+and then returns the _resource authorization tokens_ assigned to that
+user. This removes the requirement for the user to be given access to
+the **master** key for the CosmosDB database.
+
+For more information on using _resource authorization tokens_ or the
+**token broker app* pattern, please see [this document](https://docs.microsoft.com/en-us/azure/cosmos-db/secure-access-to-data#resource-tokens).
+
+The following is an example showing how to create a resource context object
+that contains a _resource authorization token_ granting access to read
+the collection `MyNewCollection`. It is assumed that the permission for
+the user `dscottraynsford@contoso.com` has been created as per the
+previous section. The resource context object is then used to retrieve
+the `MyNewCollection`.
+
+The _resource authorization token_ is stored in the context object with an
+expiration date/time matching what was returned in the permission so that
+the validity of a token can be validated and reported on without making
+a request to the Cosmos DB server.
+
+```powershell
+$collectionId = Get-CosmosDbCollectionResourcePath -Database 'MyDatabase' -Id 'MyNewCollection'
+$permission = Get-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com' -Id 'r_mynewcollection' -Resource $collectionId -TokenExpiry 7200
+# Future features planned to make creation of a resource context token from a permission easier
+$contextToken = New-CosmosDbContextToken `
+    -Resource $collectionId `
+    -TimeStamp $permission[0].Timestamp `
+    -TokenExpiry 7200 `
+    -Token (ConvertTo-SecureString -String $permission[0].Token -AsPlainText -Force)
+$resourceContext = New-CosmosDbContext `
+    -Account $cosmosDBContext.Account
+    -Database 'MyDatabase' `
+    -Token $contextToken
+Get-CosmosDbCollection `
+    -Context $resourceContext `
+    -Id 'MyNewCollection' `
 ```
 
 ### Working with Triggers
@@ -416,7 +510,7 @@ Get-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection'
 Create a trigger for a collection in the database that executes after all operations:
 
 ```powershell
-$Body = @'
+$body = @'
 function updateMetadata() {
     var context = getContext();
     var collection = context.getCollection();
@@ -447,14 +541,14 @@ function updateMetadata() {
     }
 }
 '@
-New-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -TriggerBody $Body -TriggerOperation All -TriggerType Post
+New-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -TriggerBody $body -TriggerOperation All -TriggerType Post
 ```
 
 Update an existing trigger for a collection in the database to execute before
 all operations:
 
 ```powershell
-$Body = @'
+$body = @'
 function updateMetadata() {
     var context = getContext();
     var collection = context.getCollection();
@@ -485,7 +579,7 @@ function updateMetadata() {
     }
 }
 '@
-New-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -Body $Body -TriggerOperation All -TriggerType Pre
+Set-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -Body $body -TriggerOperation All -TriggerType Pre
 ```
 
 Remove a trigger for a collection from the database:
@@ -505,7 +599,7 @@ Get-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollec
 Create a stored procedure for a collection in the database:
 
 ```powershell
-$Body = @'
+$body = @'
 function () {
     var context = getContext();
     var response = context.getResponse();
@@ -513,13 +607,13 @@ function () {
     response.setBody("Hello, World");
 }
 '@
-New-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $Body
+New-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $body
 ```
 
 Update an existing stored procedure for a collection in the database:
 
 ```powershell
-$Body = @'
+$body = @'
 function (personToGreet) {
     var context = getContext();
     var response = context.getResponse();
@@ -527,7 +621,7 @@ function (personToGreet) {
     response.setBody("Hello, " + personToGreet);
 }
 '@
-New-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $Body
+Set-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $body
 ```
 
 Execute a stored procedure for a collection from the database:
@@ -553,7 +647,7 @@ Get-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCo
 Create a user defined function for a collection in the database:
 
 ```powershell
-$Body = @'
+$body = @'
 function tax(income) {
     if(income == undefined) throw 'no input';
     if (income < 1000)
@@ -564,13 +658,13 @@ function tax(income) {
         return income * 0.4;
 }
 '@
-New-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -UserDefinedFunctionBody $Body
+New-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -UserDefinedFunctionBody $body
 ```
 
 Update an existing user defined function for a collection in the database:
 
 ```powershell
-$Body = @'
+$body = @'
 function tax(income) {
     if(income == undefined) throw 'no input';
     if (income < 1000)
@@ -581,7 +675,7 @@ function tax(income) {
         return income * 0.4;
 }
 '@
-New-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -Body $Body
+Set-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -Body $body
 ```
 
 Remove a user defined function for a collection from the database:
@@ -590,15 +684,105 @@ Remove a user defined function for a collection from the database:
 Remove-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax'
 ```
 
+### How to Handle Exceeding Provisioned Throughput
+
+When using Azure Cosmos DB it is quite common to exceed the throughput
+that has been provisioned against a collection (or accross multiple collections).
+See [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/request-units)
+for more information on request units and throughput provisioning.
+
+When this happens requests will return a `Too Many Request` (error code 429).
+Usually just waiting a small amount of time and trying again will result in the
+request succeeding. However, the Cosmos DB PowerShell module provides a mechanism
+for configuring an automatic back-off and retry policy.
+
+This is configured within the Context object that is usually passed to each
+Cosmos DB module function.
+
+To configure a Back-off Policy, use the `New-CosmosDbBackoffPolicy` function:
+
+```powershell
+$backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 5
+$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -BackoffPolicy $backoffPolicy
+```
+
+This will cause any functions that use the Context to automatically retry up to
+5 times if a 429 response code is returned. Any other type of response code will
+throw an exception. The number of milliseconds to delay before retrying will be
+determined automatically by using the `x-ms-retry-after-ms` header returned by
+Cosmos DB.
+
+Additional Back-off Policy options can be set to override or extend the value
+returned in the `x-ms-retry-after-ms` header.
+
+**Note: if the delay calculated by the policy is less than the value returned in
+the `x-ms-retry-after-ms` header, then the `x-ms-retry-after-ms` value will always
+be used.**
+
+The available Back-off Methods are:
+
+- Default
+- Additive
+- Linear
+- Exponential
+- Random
+
+The following show examples of alternative policy back-off types that can
+implemented:
+
+#### Default
+
+```powershell
+$backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 10 -Method Default -Delay 100
+```
+
+The delay of 100ms will always be used unless it is less than `x-ms-retry-after-ms`.
+The delay can be set to 0 and will cause the  `x-ms-retry-after-ms` to always be used.
+It is the default Back-off Policy behavior.
+
+#### Additive
+
+```powershell
+$backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 10 -Method Additive -Delay 1000
+```
+
+This will create a policy that will retry 10 times with a delay equaling the value of
+the returned `x-ms-retry-after-ms` header plus 1000ms.
+
+#### Linear
+
+```powershell
+$backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 3 -Method Linear -Delay 500
+```
+
+This will create a policy that will wait for 500ms on the first retry, 1000ms on the
+second retry, 1500ms on final retry.
+
+#### Exponential
+
+```powershell
+$backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 4 -Method Exponential -Delay 1000
+```
+
+This will create a policy that will wait for 1000ms on the first retry, 4000ms on the
+second retry, 9000ms on the 3rd retry and 16000ms on the final retry.
+
+#### Random
+
+```powershell
+$backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 3 -Method Random -Delay 1000
+```
+
+A policy that adds or subtracts up to 50% of the delay period to the base delay
+each time can also be applied. For example, the first delay might be 850ms, with
+the second delay being 1424ms and final delay being 983ms.
+
 ## Contributing
 
 If you wish to contribute to this project, please read the [Contributing.md](/.github/CONTRIBUTING.md)
 document first. We would be very grateful of any contributions.
 
 ## Cmdlets
-
-Full details of the cmdlets contained in this module can be found in
-the [docs](/docs/) folder.
 
 A list of Cmdlets in the CosmosDB module can be found by running the
 following PowerShell commands:
@@ -613,6 +797,9 @@ Help on individual Cmdlets can be found in the built-in Cmdlet help:
 ```PowerShell
 Get-Help -Name Get-CosmosDBUser
 ```
+
+The details of the cmdlets contained in this module can also be
+found in the [wiki](https://github.com/PlagueHO/CosmosDB/wiki).
 
 ## Change Log
 
