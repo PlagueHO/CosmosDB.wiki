@@ -42,7 +42,7 @@
     - [Create a Context specifying the Key Manually](#create-a-context-specifying-the-key-manually)
     - [Use CosmosDB Module to Retrieve Key from Azure Management Portal](#use-cosmosdb-module-to-retrieve-key-from-azure-management-portal)
     - [Create a Context for a Cosmos DB Emulator](#create-a-context-for-a-cosmos-db-emulator)
-    - [Create a Context from Resource Authorization Tokens](#create-a-Context-from-resource-authorization-tokens)
+    - [Create a Context from Resource Authorization Tokens](#create-a-context-from-resource-authorization-tokens)
   - [Working with Accounts](#working-with-accounts)
   - [Working with Databases](#working-with-databases)
   - [Working with Offers](#working-with-offers)
@@ -90,14 +90,14 @@ This module supports the following:
 
 - Windows PowerShell 5.x:
   - **AzureRM.Profile** and **AzureRM.Resources** PowerShell modules
-    are required if using `New-CosmosDbContext -ResourceGroup $resourceGroup`
+    are required if using `New-CosmosDbContext -ResourceGroupName $resourceGroup`
     or `*-CosmosDbAccount` functions.
 
 or:
 
 - PowerShell Core 6.x:
   - **AzureRM.NetCore.Profile** and **AzureRM.NetCore.Resources** PowerShell
-    modules are required if using `New-CosmosDbContext -ResourceGroup $resourceGroup`
+    modules are required if using `New-CosmosDbContext -ResourceGroupName $resourceGroup`
     or `*-CosmosDbAccount` functions.
 
 ## Installation
@@ -143,7 +143,7 @@ retrieves the primary or secondary key from the Azure Management
 Portal, use the following command:
 
 ```powershell
-$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -ResourceGroup 'MyCosmosDbResourceGroup' -MasterKeyType 'SecondaryMasterKey'
+$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -ResourceGroupName 'MyCosmosDbResourceGroup' -MasterKeyType 'SecondaryMasterKey'
 ```
 
 _Note: if PowerShell is not connected to Azure then an interactive
@@ -190,25 +190,55 @@ _Note: You must have first logged PowerShell into Azure using the
 Create a new Cosmos DB account in Azure:
 
 ```powershell
-New-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroup 'MyCosmosDbResourceGroup' -Location 'WestUS'
+New-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -Location 'WestUS'
 ```
 
 Get the properties of an existing Cosmos DB account in Azure:
 
 ```powershell
-Get-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroup 'MyCosmosDbResourceGroup'
+Get-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
+```
+
+Get a Secure String containing the Primary Master Key for an
+account in Azure:
+
+```powershell
+$key = Get-CosmosDbAccountMasterKey -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
+```
+
+Get a Secure String containing the Secondary Readonly Master Key for an
+account in Azure:
+
+```powershell
+$key = Get-CosmosDbAccountMasterKey -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -MasterKeyType 'SecondaryReadonlyMasterKey'
+```
+
+Regenerate the Primary Readonly Master Key for an account in Azure:
+
+```powershell
+New-CosmosDbAccountMasterKey -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -MasterKeyType 'PrimaryReadonlyMasterKey'
+```
+
+Get the connection strings used to connect to an existing Cosmos DB
+account in Azure:
+
+| Note: This function is not currently working due to an issue in the Microsoft/DocumentDB
+| Provider. See [this issue](https://github.com/Azure/azure-powershell/issues/3650) for more information.
+
+```powershell
+Get-CosmosDbAccountConnectionString -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
 ```
 
 Update an existing Cosmos DB account in Azure:
 
 ```powershell
-Set-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroup 'MyCosmosDbResourceGroup' -Location 'WestUS' -DefaultConsistencyLevel 'Strong'
+Set-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -Location 'WestUS' -DefaultConsistencyLevel 'Strong'
 ```
 
 Delete an existing Cosmos DB account in Azure:
 
 ```powershell
-Remove-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroup 'MyCosmosDbResourceGroup'
+Remove-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
 ```
 
 ### Working with Databases
@@ -344,6 +374,20 @@ Create 10 new documents in a collection in the database:
 }
 "@
 New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document
+}
+```
+
+Create a new document containing non-ASCII characters in a collection in the
+database:
+
+```powershell
+$document = @"
+{
+    `"id`": `"$([Guid]::NewGuid().ToString())`",
+    `"content`": `"杉本 司`"
+}
+"@
+New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document -Encoding 'UTF-8'
 }
 ```
 

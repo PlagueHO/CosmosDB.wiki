@@ -2,6 +2,8 @@
 
 - [ConvertTo-CosmosDbTokenDateString](ConvertTo-CosmosDbTokenDateString)
 - [Get-CosmosDbAccount](Get-CosmosDbAccount)
+- [Get-CosmosDbAccountConnectionString](Get-CosmosDbAccountConnectionString)
+- [Get-CosmosDbAccountMasterKey](Get-CosmosDbAccountMasterKey)
 - [Get-CosmosDbAttachment](Get-CosmosDbAttachment)
 - [Get-CosmosDbAttachmentResourcePath](Get-CosmosDbAttachmentResourcePath)
 - [Get-CosmosDbCollection](Get-CosmosDbCollection)
@@ -26,6 +28,7 @@
 - [Invoke-CosmosDbRequest](Invoke-CosmosDbRequest)
 - [Invoke-CosmosDbStoredProcedure](Invoke-CosmosDbStoredProcedure)
 - [New-CosmosDbAccount](New-CosmosDbAccount)
+- [New-CosmosDbAccountMasterKey](New-CosmosDbAccountMasterKey)
 - [New-CosmosDbAttachment](New-CosmosDbAttachment)
 - [New-CosmosDbAuthorizationToken](New-CosmosDbAuthorizationToken)
 - [New-CosmosDbCollection](New-CosmosDbCollection)
