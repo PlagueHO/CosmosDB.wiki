@@ -1,24 +1,24 @@
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/PlagueHO/CosmosDB/blob/dev/LICENSE)
-[![Documentation - CosmosDB](https://img.shields.io/badge/Documentation-CosmosDB-blue.svg)](https://github.com/PlagueHO/CosmosDB/wiki)
-[![PowerShell Gallery - CosmosDB](https://img.shields.io/badge/PowerShell%20Gallery-CosmosDB-blue.svg)](https://www.powershellgallery.com/packages/CosmosDB)
-[![Minimum Supported PowerShell Version](https://img.shields.io/badge/PowerShell-4.0-blue.svg)](https://github.com/PlagueHO/CosmosDB)
-[![Minimum Supported PowerShell Core Version](https://img.shields.io/badge/PowerShell_Core-6.0-blue.svg)](https://github.com/PlagueHO/CosmosDB)
-[![Join the chat at https://gitter.im/PlagueHO/CosmosDB](https://badges.gitter.im/PlagueHO/CosmosDB.svg)](https://gitter.im/PlagueHO/CosmosDB?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
-[![Codacy Badge](https://api.codacy.com/project/badge/Grade/1ee50b5eb15b47c188b3bdf7a5f8ee1d)](https://www.codacy.com/app/PlagueHO/CosmosDB?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=PlagueHO/CosmosDB&amp;utm_campaign=Badge_Grade)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/PlagueHO/CosmosDB/blob/dev/LICENSE)
+[![Documentation](https://img.shields.io/badge/Docs-CosmosDB-blue.svg)](https://github.com/PlagueHO/CosmosDB/wiki)
+[![PowerShell Gallery](https://img.shields.io/badge/PowerShell%20Gallery-CosmosDB-blue.svg)](https://www.powershellgallery.com/packages/CosmosDB)
+[![PowerShell Gallery](https://img.shields.io/powershellgallery/dt/cosmosdb.svg)](https://www.powershellgallery.com/packages/CosmosDB)
+[![Minimum Supported Windows PowerShell Version](https://img.shields.io/badge/WindowsPowerShell-5.1-blue.svg)](https://github.com/PlagueHO/CosmosDB)
+[![Minimum Supported PowerShell Core Version](https://img.shields.io/badge/PSCore-6.0-blue.svg)](https://github.com/PlagueHO/CosmosDB)
+[![Minimum Supported PowerShell Version](https://img.shields.io/badge/PS-7.0-blue.svg)](https://github.com/PlagueHO/CosmosDB)
 
 # CosmosDB PowerShell Module
 
 ## Module Build Status
 
-| Branch | AzurePipelines CI | AppVeyor CI | Travis CI | Code Coverage |
-| ------ | -------------------------------------- | -------------------------------------- | -------------------------------------- | -------------------------------------- |
-| dev    | [![ap-image-dev][]][ap-site-dev]       | [![av-image-dev][]][av-site-dev]       | [![tv-image-dev][]][tv-site-dev]       | [![cc-image-dev][]][cc-site-dev]       |
-| master | [![ap-image-master][]][ap-site-master] | [![av-image-master][]][av-site-master] | [![tv-image-master][]][tv-site-master] | [![cc-image-master][]][cc-site-master] |
+| Branch | Azure Pipelines                        | Automated Tests                        | Code Quality |
+| ------ | -------------------------------------- | -------------------------------------- | -------------------------------------- |
+| master | [![ap-image-master][]][ap-site-master] | [![ts-image-master][]][ts-site-master] | [![cq-image-master][]][cq-site-master] |
 
 ## Table of Contents
 
 - [Introduction](#introduction)
 - [Requirements](#requirements)
+- [Recommended Knowledge](#recommended-knowledge)
 - [Installation](#installation)
 - [Getting Started](#getting-started)
   - [Working with Contexts](#working-with-contexts)
@@ -34,8 +34,9 @@
     - [Update an existing Collection with a new Indexing Policy](#update-an-existing-collection-with-a-new-indexing-policy)
     - [Creating a Collection with a custom Unique Key Policy](#creating-a-collection-with-a-custom-unique-key-policy)
     - [Update an existing Collection with a new Unique Key Policy](#update-an-existing-collection-with-a-new-unique-key-policy)
+    - [Creating a Collection without a Partition Key](#creating-a-collection-without-a-partition-key)
   - [Working with Documents](#working-with-documents)
-    - [Working with Documents in a Partitioned Collection](#working-with-documents-in-a-partitioned-collection)
+    - [Working with Documents in a non-partitioned Collection](#working-with-documents-in-a-non-partitioned-collection)
   - [Using Resource Authorization Tokens](#using-resource-authorization-tokens)
   - [Working with Attachments](#working-with-attachments)
   - [Working with Users](#working-with-users)
@@ -43,6 +44,7 @@
   - [Working with Triggers](#working-with-triggers)
   - [Working with User Defined Functions](#working-with-user-defined-functions)
   - [How to Handle Exceeding Provisioned Throughput](#how-to-handle-exceeding-provisioned-throughput)
+- [Compatibility and Testing](#compatibility-and-testing)
 - [Contributing](#contributing)
 - [Cmdlets](#cmdlets)
 - [Change Log](#change-log)
@@ -78,11 +80,27 @@ This module requires the following:
     are required if using `New-CosmosDbContext -ResourceGroupName $resourceGroup`
     or `*-CosmosDbAccount` functions.
 
-| Note: As of 3.0.0.0 of the CosmosDB module, support for **AzureRm** and
-| **AzureRm.NetCore** PowerShell modules has been deprecated due to being
-| superceeded by the **Az** modules. If it is a requirement that **AzureRm**
-| or **AzureRm.NetCore** modules are used then you will need to remain on
-| CosmosDB module 2.x.
+> Note: As of 3.0.0.0 of the CosmosDB module, support for **AzureRm** and
+> **AzureRm.NetCore** PowerShell modules has been deprecated due to being
+> superceeded by the **Az** modules. If it is a requirement that **AzureRm**
+> or **AzureRm.NetCore** modules are used then you will need to remain on
+> CosmosDB module 2.x.
+
+## Recommended Knowledge
+
+It is recommended that before using this module it is important to understand
+the fundamental concepts of Cosmos DB. This will ensure you have an optimal
+experience by adopting design patterns that align to Cosmos DB best practice.
+
+Users new to Cosmos DB should familiarize themselves with the following
+concepts:
+
+- [Overview of Cosmos DB](https://docs.microsoft.com/bs-cyrl-ba/azure/cosmos-db/introduction)
+- [NoSQL vs. Relational Databases](https://docs.microsoft.com/bs-cyrl-ba/azure/cosmos-db/relational-nosql)
+- [Partitioning](https://docs.microsoft.com/bs-cyrl-ba/azure/cosmos-db/partitioning-overview)
+
+It is also recommended to watch [this Ignite video](https://myignite.techcommunity.microsoft.com/sessions/79932)
+on data modelling and partitioning in Cosmos DB.
 
 ## Installation
 
@@ -206,8 +224,8 @@ New-CosmosDbAccountMasterKey -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmo
 Get the connection strings used to connect to an existing Cosmos DB
 account in Azure:
 
-| Note: This function is not currently working due to an issue in the Microsoft/DocumentDB
-| Provider. See [this issue](https://github.com/Azure/azure-powershell/issues/3650) for more information.
+> Note: This function is not currently working due to an issue in the Microsoft/DocumentDB
+> Provider. See [this issue](https://github.com/Azure/azure-powershell/issues/3650) for more information.
 
 ```powershell
 Get-CosmosDbAccountConnectionString -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
@@ -227,10 +245,18 @@ Remove-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbRes
 
 ### Working with Databases
 
-Create a new database in the Cosmos DB account:
+Create a new database in the Cosmos DB account with database throughput
+provisioned at 1200 RU/s:
 
 ```powershell
-New-CosmosDbDatabase -Context $cosmosDbContext -Id 'AnotherDatabase'
+New-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase' -OfferThrougput 1200
+```
+
+Create a new database in the Cosmos DB account that will have throughput
+provisioned at the collection rather than the database:
+
+```powershell
+New-CosmosDbDatabase -Context $cosmosDbContext -Id 'DatabaseWithCollectionThroughput'
 ```
 
 Get a list of databases in the Cosmos DB account:
@@ -281,17 +307,11 @@ Get a list of collections in a database:
 Get-CosmosDbCollection -Context $cosmosDbContext
 ```
 
-Create a collection in the database with the offer throughput of 2500 RU/s:
-
-```powershell
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -OfferThroughput 2500
-```
-
-Create a collection in the database with the partition key 'account' and
+Create a collection in the database with the partition key 'id' and
 the offer throughput of 50000 RU/s:
 
 ```powershell
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'PartitionedCollection' -PartitionKey 'account' -OfferThroughput 50000
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -OfferThroughput 50000
 ```
 
 Get a specified collection from a database:
@@ -336,13 +356,34 @@ spatial index on the '/*' path using consistent indexing mode with no
 excluded paths:
 
 ```powershell
-$indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String -Precision -1
-$indexNumberRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType Number -Precision -1
-$indexNumberSpatial = New-CosmosDbCollectionIncludedPathIndex -Kind Spatial -DataType Point
-$indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange, $indexNumberRange, $indexNumberSpatial
+$indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String
+$indexNumberRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType Number
+$indexPointSpatial = New-CosmosDbCollectionIncludedPathIndex -Kind Spatial -DataType Point
+$indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange, $indexNumberRange, $indexPointSpatial
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'account' -IndexingPolicy $indexingPolicy
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -IndexingPolicy $indexingPolicy
 ```
+
+> **Important Index Notes**
+>
+> The _Hash_ index Kind is no longer supported by Cosmos DB.
+> A warning will be displayed if the Hash index Kind is used.
+> The Hash index Kind will be removed in a future BREAKING release of the Cosmos
+> DB module.
+> See [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/index-types#index-kind)
+> for more information.
+>
+> The _Precision_ parameter is no longer supported by Cosmos DB and will be
+> ignored. The maximum precision of -1 will always be used for Range indexes.
+> A warning will be displayed if the Precision parameter is passed.
+> The Precision parameter will be removed in a future BREAKING release of the
+> Cosmos DB module.
+> See [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/index-types#index-precision)
+> for more information.
+>
+> It is recommended to remove the use of the _Hash_ index Kind and any instances
+> of the _Precision_ parameter and any automation or scripts to avoid being affected
+> by future BREAKING CHANGES.
 
 For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/indexing-policies).
 
@@ -353,7 +394,7 @@ assembling an Indexing Policy using the method in the previous section
 and then applying it using the `Set-CosmosDbCollection` function:
 
 ```powershell
-$indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String -Precision -1
+$indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String
 $indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
 Set-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -IndexingPolicy $indexingPolicy
@@ -375,7 +416,7 @@ unique key is set to '/email'.
 $uniqueKeyNameAddress = New-CosmosDbCollectionUniqueKey -Path '/name', '/address'
 $uniqueKeyEmail = New-CosmosDbCollectionUniqueKey -Path '/email'
 $uniqueKeyPolicy = New-CosmosDbCollectionUniqueKeyPolicy -UniqueKey $uniqueKeyNameAddress, $uniqueKeyEmail
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'account' -UniqueKeyPolicy $uniqueKeyPolicy
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -UniqueKeyPolicy $uniqueKeyPolicy
 ```
 
 For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/unique-keys).
@@ -393,36 +434,64 @@ $uniqueKeyPolicy = New-CosmosDbCollectionUniqueKeyPolicy -UniqueKey $uniqueKeyNa
 Set-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -IndexingPolicy $indexingPolicy
 ```
 
+#### Creating a Collection without a Partition Key
+
+> **Warning:** It is not recommended to create a collection without a partition
+key. It may result in reduced performance and increased cost. This
+functionality is included for backwards compatibility only.
+
+It is only possible to create non-partitioned collection in a database that has
+not got provisioned throughput at the database level enabled.
+
+Create a collection in the database with the offer throughput of 2500 RU/s
+and without a partition key:
+
+```powershell
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'NonPartitionedCollection' -OfferThroughput 2500
+```
+
 ### Working with Documents
 
-Create 10 new documents in a collection in the database:
+Create 10 new documents in a collection in the database using the `id` as
+the partition key:
 
 ```powershell
 0..9 | Foreach-Object {
+    $id = $([Guid]::NewGuid().ToString())
     $document = @"
 {
-    `"id`": `"$([Guid]::NewGuid().ToString())`",
+    `"id`": `"$id`",
     `"content`": `"Some string`",
     `"more`": `"Some other string`"
 }
 "@
-New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document
+    New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document -PartitionKey $id
 }
 ```
 
 Create a new document containing non-ASCII characters in a collection in the
-database:
+database using the `id` as the partition key:
 
 ```powershell
+$id = $([Guid]::NewGuid().ToString())
 $document = @"
 {
-    `"id`": `"$([Guid]::NewGuid().ToString())`",
+    `"id`": `"$id`",
     `"content`": `"杉本 司`"
 }
 "@
-New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document -Encoding 'UTF-8'
-}
+New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document -Encoding 'UTF-8' -PartitionKey $id
 ```
+
+Return a document with a specific Id from a collection in the database using
+the document ID as the partition key:
+
+```powershell
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -PartitionKey $documents[0].id
+```
+
+> **Note:** Because this is a partitioned collection, if you don't specify a partition
+key you will receive a `(400) Bad Request` exception.
 
 Get the first 5 documents from the collection in the database:
 
@@ -431,6 +500,10 @@ $ResponseHeader = $null
 $documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -MaxItemCount 5 -ResponseHeader ([ref] $ResponseHeader)
 $continuationToken = [String] $ResponseHeader.'x-ms-continuation'
 ```
+
+> **Note:** You don't need to specify the partition key here because you are just
+getting the first 5 documents in whatever order they are available so going to
+a specific partition is not required.
 
 Get the next 5 documents from a collection in the database using
 the continuation token found in the headers from the previous
@@ -450,14 +523,7 @@ $newDocument = @"
     `"more`": `"Another new string`"
 }
 "@
-Set-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -DocumentBody $newDocument
-```
-
-Return a document with a specific Id from a collection in
-the database:
-
-```powershell
-Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id
+Set-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -DocumentBody $newDocument -PartitionKey $documents[0].id
 ```
 
 Querying a collection in a database:
@@ -480,12 +546,19 @@ Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -
 Delete a document from a collection in the database:
 
 ```powershell
-Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id
+Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -PartitionKey $documents[0].id
 ```
 
-#### Working with Documents in a Partitioned Collection
+> **Note:** Because this is a partitioned collection, if you don't specify a partition
+key you will receive a `(400) Bad Request` exception.
 
-Creating a document in a collection that has a Partition Key requires the
+#### Working with Documents in a non-partitioned Collection
+
+> **Warning:** It is not recommended to use a collection without a partition
+key. It may result in reduced performance and increased cost. This
+functionality is included for backwards compatibility only.
+>
+> Creating a document in a collection that has a Partition Key requires the
 `PartitionKey` parameter to be specified for the document:
 
 ```powershell
@@ -495,19 +568,19 @@ $document = @"
     `"locale`": `"English (US)`"
 }
 "@
-New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'PartitionedCollection' -DocumentBody $document -PartitionKey 'en-us'
+New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'NonPartitionedCollection' -DocumentBody $document
 ```
 
 Get a document from a partitioned collection with a specific Id:
 
 ```powershell
-$document = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'PartitionedCollection' -Id 'en-us' -PartitionKey 'en-us'
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'NonPartitionedCollection' -Id 'en-us'
 ```
 
 Delete a document from a partitioned collection in the database:
 
 ```powershell
-Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'PartitionedCollection' -Id 'en-us' -PartitionKey 'en-us'
+Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'NonPartitionedCollection' -Id 'en-us'
 ```
 
 ### Working with Attachments
@@ -515,31 +588,31 @@ Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'PartitionedColl
 Create an attachment on a document in a collection:
 
 ```powershell
-New-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -Id 'image_1' -ContentType 'image/jpg' -Media 'www.bing.com'
+New-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_1' -ContentType 'image/jpg' -Media 'www.bing.com'
 ```
 
 Get _all_ attachments for a document in a collection:
 
 ```powershell
-Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id
+Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id
 ```
 
 Get an attachment by Id for a document in a collection:
 
 ```powershell
-Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -Id 'image_1'
+Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_1'
 ```
 
 Rename an attachment for a document in a collection:
 
 ```powershell
-Set-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -Id 'image_1' -NewId 'Image_2'
+Set-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_1' -NewId 'image_2'
 ```
 
 Delete an attachment from a document in collection:
 
 ```powershell
-Remove-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -Id 'Image_2'
+Remove-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_2'
 ```
 
 ### Working with Users
@@ -878,8 +951,8 @@ $backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 10 -Method Default -Delay
 ```
 
 The delay of 100ms will always be used unless it is less than `x-ms-retry-after-ms`.
-The delay can be set to 0 and will cause the  `x-ms-retry-after-ms` to always be used.
-It is the default Back-off Policy behavior.
+The delay can be set to 0 and will cause the  `x-ms-retry-after-ms` to always be
+used. It is the default Back-off Policy behavior.
 
 #### Additive
 
@@ -887,8 +960,8 @@ It is the default Back-off Policy behavior.
 $backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 10 -Method Additive -Delay 1000
 ```
 
-This will create a policy that will retry 10 times with a delay equaling the value of
-the returned `x-ms-retry-after-ms` header plus 1000ms.
+This will create a policy that will retry 10 times with a delay equaling the
+value of the returned `x-ms-retry-after-ms` header plus 1000ms.
 
 #### Linear
 
@@ -896,8 +969,8 @@ the returned `x-ms-retry-after-ms` header plus 1000ms.
 $backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 3 -Method Linear -Delay 500
 ```
 
-This will create a policy that will wait for 500ms on the first retry, 1000ms on the
-second retry, 1500ms on final retry.
+This will create a policy that will wait for 500ms on the first retry, 1000ms on
+the second retry, 1500ms on final retry.
 
 #### Exponential
 
@@ -905,8 +978,8 @@ second retry, 1500ms on final retry.
 $backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 4 -Method Exponential -Delay 1000
 ```
 
-This will create a policy that will wait for 1000ms on the first retry, 4000ms on the
-second retry, 9000ms on the 3rd retry and 16000ms on the final retry.
+This will create a policy that will wait for 1000ms on the first retry, 4000ms on
+the second retry, 9000ms on the 3rd retry and 16000ms on the final retry.
 
 #### Random
 
@@ -917,6 +990,25 @@ $backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 3 -Method Random -Delay 1
 A policy that adds or subtracts up to 50% of the delay period to the base delay
 each time can also be applied. For example, the first delay might be 850ms, with
 the second delay being 1424ms and final delay being 983ms.
+
+## Compatibility and Testing
+
+This PowerShell module is automatically tested and validated to run
+on the following systems:
+
+- Windows Server (using Windows PowerShell 5.1):
+  - Windows Server 2016: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - Windows Server 2019: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+- Linux (using PowerShell Core 6.x):
+  - Ubuntu Trusty 16.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+- Linux (using PowerShell 7.x):
+  - Ubuntu Trusty 16.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - Ubuntu Xenial 18.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+- macOS (using PowerShell Core 6.x):
+  - macOS 10.14: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+
+This module should function correctly on other systems and configurations
+but is not automatically tested with them in every change.
 
 ## Contributing
 
@@ -951,20 +1043,9 @@ For a list of changes to versions, see the [CHANGELOG.md](CHANGELOG.md) file.
 - [GitHub Repository](https://github.com/PlagueHO/CosmosDB/)
 - [Blog](https://dscottraynsford.wordpress.com/)
 
-[ap-image-dev]: https://dev.azure.com/dscottraynsford/GitHub/_apis/build/status/PlagueHO.CosmosDB?branchName=dev
-[ap-site-dev]: https://dev.azure.com/dscottraynsford/GitHub/_build/latest?definitionId=4
-[av-image-dev]: https://ci.appveyor.com/api/projects/status/v5wqtt63nnmkm94j/branch/dev?svg=true
-[av-site-dev]: https://ci.appveyor.com/project/PlagueHO/cosmosdb/branch/dev
-[tv-image-dev]: https://travis-ci.org/PlagueHO/CosmosDB.svg?branch=dev
-[tv-site-dev]: https://travis-ci.org/PlagueHO/CosmosDB/branches
-[cc-image-dev]: https://codecov.io/gh/PlagueHO/CosmosDB/branch/dev/graph/badge.svg
-[cc-site-dev]: https://codecov.io/gh/PlagueHO/CosmosDB/branch/dev
-
-[ap-image-master]: https://dev.azure.com/dscottraynsford/GitHub/_apis/build/status/PlagueHO.CosmosDB?branchName=master
-[ap-site-master]: https://dev.azure.com/dscottraynsford/GitHub/_build/latest?definitionId=4
-[av-image-master]: https://ci.appveyor.com/api/projects/status/v5wqtt63nnmkm94j/branch/master?svg=true
-[av-site-master]: https://ci.appveyor.com/project/PlagueHO/cosmosdb/branch/master
-[tv-image-master]: https://travis-ci.org/PlagueHO/CosmosDB.svg?branch=master
-[tv-site-master]: https://travis-ci.org/PlagueHO/CosmosDB/branches
-[cc-image-master]: https://codecov.io/gh/PlagueHO/CosmosDB/branch/master/graph/badge.svg
-[cc-site-master]: https://codecov.io/gh/PlagueHO/CosmosDB/branch/master
+[ap-image-master]: https://dev.azure.com/dscottraynsford/GitHub/_apis/build/status/PlagueHO.CosmosDB.master?branchName=master
+[ap-site-master]: https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4&_a=summary
+[ts-image-master]: https://img.shields.io/azure-devops/tests/dscottraynsford/GitHub/4/master
+[ts-site-master]: https://dev.azure.com/dscottraynsford/GitHub/_build/latest?definitionId=4&branchName=master
+[cq-image-master]: https://api.codacy.com/project/badge/Grade/1ee50b5eb15b47c188b3bdf7a5f8ee1d
+[cq-site-master]: https://www.codacy.com/app/PlagueHO/CosmosDB?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=PlagueHO/CosmosDB&amp;utm_campaign=Badge_Grade
