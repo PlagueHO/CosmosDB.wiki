@@ -32,11 +32,14 @@
   - [Working with Offers](#working-with-offers)
   - [Working with Collections](#working-with-collections)
     - [Creating a Collection with a custom Indexing Policy](#creating-a-collection-with-a-custom-indexing-policy)
+    - [Creating a Collection with a custom Indexing Policy including Composite Indexes](#creating-a-collection-with-a-custom-indexing-policy-including-composite-indexes)
     - [Update an existing Collection with a new Indexing Policy](#update-an-existing-collection-with-a-new-indexing-policy)
+    - [Creating a Collection with a custom Indexing Policy using JSON](#creating-a-collection-with-a-custom-indexing-policy-using-JSON)
     - [Creating a Collection with a custom Unique Key Policy](#creating-a-collection-with-a-custom-unique-key-policy)
     - [Update an existing Collection with a new Unique Key Policy](#update-an-existing-collection-with-a-new-unique-key-policy)
     - [Creating a Collection without a Partition Key](#creating-a-collection-without-a-partition-key)
   - [Working with Documents](#working-with-documents)
+    - [Using a While Loop to get all Documents in a Collection](#using-a-while-loop-to-get-all-documents-in-a-collection)
     - [Working with Documents in a non-partitioned Collection](#working-with-documents-in-a-non-partitioned-collection)
   - [Using Resource Authorization Tokens](#using-resource-authorization-tokens)
   - [Working with Attachments](#working-with-attachments)
@@ -337,7 +340,7 @@ allow retrieval of further collections:
 ```powershell
 $ResponseHeader = $null
 $collections = Get-CosmosDbCollection -Context $cosmosDbContext -MaxItemCount 5 -ResponseHeader ([ref] $ResponseHeader)
-$continuationToken = [String] $ResponseHeader.'x-ms-continuation'
+$continuationToken = Get-CosmosDbContinuationToken -ResponseHeader $ResponseHeader
 ```
 
 Get the next 5 collections from a database using a continuation token:
@@ -357,6 +360,7 @@ Remove-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection'
 You can create a collection with a custom indexing policy by assembling
 an Indexing Policy object using the functions:
 
+- `New-CosmosDbCollectionCompositeIndexElement`
 - `New-CosmosDbCollectionIncludedPathIndex`
 - `New-CosmosDbCollectionIncludedPath`
 - `New-CosmosDbCollectionExcludedPath`
@@ -398,6 +402,27 @@ New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -Partitio
 
 For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/indexing-policies).
 
+#### Creating a Collection with a custom Indexing Policy including Composite Indexes
+
+To create a custom indexing policy that automatically indexes all paths but
+also includes two composite indexes, each consisting of two paths:
+
+```powershell
+$compositeIndex = @(
+    @(
+        (New-CosmosDbCollectionCompositeIndexElement -Path '/name' -Order 'Ascending'),
+        (New-CosmosDbCollectionCompositeIndexElement -Path '/age' -Order 'Ascending')
+    ),
+    @(
+        (New-CosmosDbCollectionCompositeIndexElement -Path '/name' -Order 'Ascending'),
+        (New-CosmosDbCollectionCompositeIndexElement -Path '/age' -Order 'Descending')
+    )
+)
+$indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*'
+$indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath -CompositeIndex $compositeIndex
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -IndexingPolicy $indexingPolicy
+```
+
 #### Update an existing Collection with a new Indexing Policy
 
 You can update an existing collection with a custom indexing policy by
@@ -409,6 +434,40 @@ $indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataTyp
 $indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
 Set-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -IndexingPolicy $indexingPolicy
+```
+
+#### Creating a Collection with a custom Indexing Policy using JSON
+
+If the `New-CosmosDbCollection*` functions don't enable you to build
+the index policy to your requirements, you can also pass the raw index
+policy JSON to the function using the `IndexingPolicyJson` parameter:
+
+```powershell
+$indexingPolicyJson = @'
+{
+    "automatic":true,
+    "indexingMode":"Consistent",
+    "includedPaths":[
+        {
+            "path":"/*"
+        }
+    ],
+    "excludedPaths":[],
+    "compositeIndexes":[
+        [
+            {
+                "path":"/name",
+                "order":"ascending"
+            },
+            {
+                "path":"/age",
+                "order":"descending"
+            }
+        ]
+    ]
+}
+'@
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -IndexingPolicyJson $indexingPolicyJson
 ```
 
 #### Creating a Collection with a custom Unique Key Policy
@@ -509,7 +568,7 @@ Get the first 5 documents from the collection in the database:
 ```powershell
 $ResponseHeader = $null
 $documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -MaxItemCount 5 -ResponseHeader ([ref] $ResponseHeader)
-$continuationToken = [String] $ResponseHeader.'x-ms-continuation'
+$continuationToken = Get-CosmosDbContinuationToken -ResponseHeader $ResponseHeader
 ```
 
 > **Note:** You don't need to specify the partition key here because you are just
@@ -562,6 +621,37 @@ Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection
 
 > **Note:** Because this is a partitioned collection, if you don't specify a partition
 key you will receive a `(400) Bad Request` exception.
+
+#### Using a While Loop to get all Documents in a Collection
+
+The Cosmos DB REST APIs have a maximum response size of 4MB. Therefore, to
+get a set of documents from a collection that will be larger than 4MB the
+request will need to be broken down into blocks using continuation tokens.
+
+The following is an example of how that could be implemented.
+
+```powershell
+$documentsPerRequest = 20
+$continuationToken = $null
+$documents = $null
+
+do {
+    $responseHeader = $null
+    $getCosmosDbDocumentParameters = @{
+        Context = $cosmosDbContext
+        CollectionId = 'MyNewCollection'
+        MaxItemCount = $documentsPerRequest
+        ResponseHeader = ([ref] $responseHeader)
+    }
+
+    if ($continuationToken) {
+        $getCosmosDbDocumentParameters.ContinuationToken = $continuationToken
+    }
+
+    $documents += Get-CosmosDbDocument @getCosmosDbDocumentParameters
+    $continuationToken = Get-CosmosDbContinuationToken -ResponseHeader $responseHeader
+} while (-not [System.String]::IsNullOrEmpty($continuationToken))
+```
 
 #### Working with Documents in a non-partitioned Collection
 
