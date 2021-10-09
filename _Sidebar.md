@@ -31,6 +31,7 @@
 - [New-CosmosDbAccountMasterKey](New-CosmosDbAccountMasterKey)
 - [New-CosmosDbAttachment](New-CosmosDbAttachment)
 - [New-CosmosDbAuthorizationToken](New-CosmosDbAuthorizationToken)
+- [New-CosmosDbBackoffPolicy](New-CosmosDbBackoffPolicy)
 - [New-CosmosDbCollection](New-CosmosDbCollection)
 - [New-CosmosDbCollectionExcludedPath](New-CosmosDbCollectionExcludedPath)
 - [New-CosmosDbCollectionIncludedPath](New-CosmosDbCollectionIncludedPath)
