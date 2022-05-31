@@ -10,9 +10,9 @@
 
 ## Module Build Status
 
-| Branch | Azure Pipelines                        | Automated Tests                        | Code Quality |
-| ------ | -------------------------------------- | -------------------------------------- | -------------------------------------- |
-| master | [![ap-image-master][]][ap-site-master] | [![ts-image-master][]][ts-site-master] | [![cq-image-master][]][cq-site-master] |
+| Branch | Azure Pipelines                    | Automated Tests                    | Code Quality                       |
+| ------ | ---------------------------------- | -----------------------------------| ---------------------------------- |
+| main   | [![ap-image-main][]][ap-site-main] | [![ts-image-main][]][ts-site-main] | [![cq-image-main][]][cq-site-main] |
 
 ## Table of Contents
 
@@ -24,6 +24,8 @@
   - [Working with Contexts](#working-with-contexts)
     - [Create a Context specifying the Key Manually](#create-a-context-specifying-the-key-manually)
     - [Create a Context for a Cosmos DB in Azure US Government Cloud](#create-a-context-for-a-cosmos-db-in-azure-us-government-cloud)
+    - [Create a Context for a Cosmos DB in Azure China Cloud (Mooncake)](#create-a-context-for-a-cosmos-db-in-azure-china-cloud-mooncake)
+    - [Create a Context for a Cosmos DB with a Custom Endpoint](#create-a-context-for-a-cosmos-db-with-a-custom-endpoint)
     - [Use CosmosDB Module to Retrieve Key from Azure Management Portal](#use-cosmosdb-module-to-retrieve-key-from-azure-management-portal)
     - [Create a Context for a Cosmos DB Emulator](#create-a-context-for-a-cosmos-db-emulator)
     - [Create a Context from Resource Authorization Tokens](#create-a-context-from-resource-authorization-tokens)
@@ -73,7 +75,7 @@ The _CosmosDB PowerShell module_ enables management of:
 
 The module uses the Cosmos DB (DocumentDB) Rest APIs.
 
-For more information on the Cosmos DB Rest APIs, see [this link](https://docs.microsoft.com/en-us/rest/api/documentdb/restful-interactions-with-documentdb-resources).
+For more information on the Cosmos DB Rest APIs, see [this link](https://docs.microsoft.com/rest/api/documentdb/restful-interactions-with-documentdb-resources).
 
 ## Requirements
 
@@ -103,7 +105,7 @@ concepts:
 - [NoSQL vs. Relational Databases](https://docs.microsoft.com/bs-cyrl-ba/azure/cosmos-db/relational-nosql)
 - [Partitioning](https://docs.microsoft.com/bs-cyrl-ba/azure/cosmos-db/partitioning-overview)
 
-It is also recommended to watch [this Ignite video](https://myignite.techcommunity.microsoft.com/sessions/79932)
+It is also recommended to watch [this Ignite video](https://myignite.microsoft.com/sessions/1410edb6-204d-4c45-adbb-ccb49e8135cf?source=sessions)
 on data modelling and partitioning in Cosmos DB.
 
 ## Installation
@@ -152,6 +154,25 @@ create a context variable and set the `Environment` parameter to
 $cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -Environment AzureUSGovernment
 ```
 
+#### Create a Context for a Cosmos DB in Azure China Cloud (Mooncake)
+
+Use the key secure string, Azure Cosmos DB account name and database to
+create a context variable and set the `Environment` parameter to
+`AzureChinaCloud`:
+
+```powershell
+$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -Environment AzureChinaCloud
+```
+
+#### Create a Context for a Cosmos DB with a Custom Endpoint
+
+Use the key secure string, Azure Cosmos DB account name, database and
+Cosmos DB custom endpoint hostname:
+
+```powershell
+$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -EndpointHostname 'documents.eassov.com'
+```
+
 #### Use CosmosDB Module to Retrieve Key from Azure Management Portal
 
 To create a context object so that the _CosmosDB PowerShell module_
@@ -170,7 +191,7 @@ you will first need to connect to the correct account using the
 
 #### Create a Context for a Cosmos DB Emulator
 
-Microsoft provides a [Cosmos DB emulator](https://docs.microsoft.com/en-us/azure/cosmos-db/local-emulator) that
+Microsoft provides a [Cosmos DB emulator](https://docs.microsoft.com/azure/cosmos-db/local-emulator) that
 you can run locally to enable testing and debugging scenarios. To create
 a context for a Cosmos DB emulator installed on the localhost use the
 following command:
@@ -180,11 +201,11 @@ $cosmosDbContext = New-CosmosDbContext -Emulator -Database 'MyDatabase'
 ```
 
 You can also provide a custom URI if the emulator is hosted on another
-machine as well as specifying an alternate Key to use:
+machine or an alternate port as well as specifying an alternate Key to use:
 
 ```powershell
 $primaryKey = ConvertTo-SecureString -String 'GFJqJesi2Rq910E0G7P4WoZkzowzbj23Sm9DUWFX0l0P8o16mYyuaZBN00Nbtj9F1QQnumzZKSGZwknXGERrlA==' -AsPlainText -Force
-$cosmosDbContext = New-CosmosDbContext -Emulator -Database 'MyDatabase' -URI 'myemulator.local' -Key $primaryKey
+$cosmosDbContext = New-CosmosDbContext -Emulator -Database 'MyDatabase' -Uri 'https://cosmosdbemulator.contoso.com:9081' -Key $primaryKey
 ```
 
 #### Create a Context from Resource Authorization Tokens
@@ -263,7 +284,14 @@ Create a new database in the Cosmos DB account with database throughput
 provisioned at 1200 RU/s:
 
 ```powershell
-New-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase' -OfferThrougput 1200
+New-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase' -OfferThroughput 1200
+```
+
+Create a new database in the Cosmos DB account with autoscaling throughput
+with a maximum of 40,000 RU/s down to a minimum of 4,000 RU/s:
+
+```powershell
+New-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase' -AutoscaleThroughput 40000
 ```
 
 Create a new database in the Cosmos DB account that will have throughput
@@ -322,10 +350,18 @@ Get-CosmosDbCollection -Context $cosmosDbContext
 ```
 
 Create a collection in the database with the partition key 'id' and
-the offer throughput of 50000 RU/s:
+the offer throughput of 50,000 RU/s:
 
 ```powershell
 New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -OfferThroughput 50000
+```
+
+Create a collection in the database with the partition key 'id' using
+autoscaling with the maximum throughput of 40,000 RU/s and a mimimum of
+4,000 RU/s:
+
+```powershell
+New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -AutoscaleThroughput 40000
 ```
 
 Get a specified collection from a database:
@@ -385,7 +421,7 @@ New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -Partitio
 > A warning will be displayed if the Hash index Kind is used.
 > The Hash index Kind will be removed in a future BREAKING release of the Cosmos
 > DB module.
-> See [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/index-types#index-kind)
+> See [this page](https://docs.microsoft.com/azure/cosmos-db/index-types#index-kind)
 > for more information.
 >
 > The _Precision_ parameter is no longer supported by Cosmos DB and will be
@@ -393,14 +429,14 @@ New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -Partitio
 > A warning will be displayed if the Precision parameter is passed.
 > The Precision parameter will be removed in a future BREAKING release of the
 > Cosmos DB module.
-> See [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/index-types#index-precision)
+> See [this page](https://docs.microsoft.com/azure/cosmos-db/index-types#index-precision)
 > for more information.
 >
 > It is recommended to remove the use of the _Hash_ index Kind and any instances
 > of the _Precision_ parameter and any automation or scripts to avoid being affected
 > by future BREAKING CHANGES.
 
-For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/indexing-policies).
+For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/azure/cosmos-db/indexing-policies).
 
 #### Creating a Collection with a custom Indexing Policy including Composite Indexes
 
@@ -434,6 +470,17 @@ $indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataTyp
 $indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
 Set-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -IndexingPolicy $indexingPolicy
+```
+
+After updating a collection with an indexing policy it will take some
+time to transform the index. To retrieve the progress of the index
+transformation, call the `Get-CosmosDbCollection` function and then
+evaluate the value of the
+
+```powershell
+PS C:\> $ResponseHeader = $null
+PS C:\> $collections = Get-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -ResponseHeader ([ref] $ResponseHeader)
+PS C:\> $indexUpdateProgress = Get-CosmosDbResponseHeaderAttribute -ResponseHeader $ResponseHeader -HeaderName 'x-ms-documentdb-collection-index-transformation-progress'
 ```
 
 #### Creating a Collection with a custom Indexing Policy using JSON
@@ -489,7 +536,7 @@ $uniqueKeyPolicy = New-CosmosDbCollectionUniqueKeyPolicy -UniqueKey $uniqueKeyNa
 New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -UniqueKeyPolicy $uniqueKeyPolicy
 ```
 
-For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/unique-keys).
+For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/azure/cosmos-db/unique-keys).
 
 #### Update an existing Collection with a new Unique Key Policy
 
@@ -782,7 +829,7 @@ user. This removes the requirement for the user to be given access to
 the **master** key for the Cosmos DB database.
 
 For more information on using _resource authorization tokens_ or the
-**token broker app* pattern, please see [this document](https://docs.microsoft.com/en-us/azure/cosmos-db/secure-access-to-data#resource-tokens).
+**token broker app** pattern, please see [this document](https://docs.microsoft.com/azure/cosmos-db/secure-access-to-data#resource-tokens).
 
 The following is an example showing how to create a resource context object
 that contains a _resource authorization token_ granting access to read
@@ -1002,8 +1049,8 @@ Remove-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNe
 ### How to Handle Exceeding Provisioned Throughput
 
 When using Azure Cosmos DB it is quite common to exceed the throughput
-that has been provisioned against a collection (or accross multiple collections).
-See [this page](https://docs.microsoft.com/en-us/azure/cosmos-db/request-units)
+that has been provisioned against a collection (or across multiple collections).
+See [this page](https://docs.microsoft.com/azure/cosmos-db/request-units)
 for more information on request units and throughput provisioning.
 
 When this happens requests will return a `Too Many Request` (error code 429).
@@ -1098,15 +1145,19 @@ This PowerShell module is automatically tested and validated to run
 on the following systems:
 
 - Windows Server (using Windows PowerShell 5.1):
-  - Windows Server 2016: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
   - Windows Server 2019: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
-- Linux (using PowerShell Core 6.x):
-  - Ubuntu Trusty 16.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - Windows Server 2022: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
 - Linux (using PowerShell 7.x):
-  - Ubuntu Trusty 16.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
-  - Ubuntu Xenial 18.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
-- macOS (using PowerShell Core 6.x):
-  - macOS 10.14: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - Ubuntu 18.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - Ubuntu 20.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+- macOS (using PowerShell Core 6.x - to be changed to in future 7.x):
+  - macOS 10.15: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - macOS 11: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+
+> This module is no longer tested on PowerShell Core 6.x as PowerShell 7.x
+> should be used. It should still work, but will no longer be verified. Issues with
+> this module that only exist on PowerShell Core 6.x but not PowerShell 7.x will
+> not be fixed.
 
 This module should function correctly on other systems and configurations
 but is not automatically tested with them in every change.
@@ -1144,9 +1195,9 @@ For a list of changes to versions, see the [CHANGELOG.md](CHANGELOG.md) file.
 - [GitHub Repository](https://github.com/PlagueHO/CosmosDB/)
 - [Blog](https://dscottraynsford.wordpress.com/)
 
-[ap-image-master]: https://dev.azure.com/dscottraynsford/GitHub/_apis/build/status/PlagueHO.CosmosDB.master?branchName=master
-[ap-site-master]: https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4&_a=summary
-[ts-image-master]: https://img.shields.io/azure-devops/tests/dscottraynsford/GitHub/4/master
-[ts-site-master]: https://dev.azure.com/dscottraynsford/GitHub/_build/latest?definitionId=4&branchName=master
-[cq-image-master]: https://api.codacy.com/project/badge/Grade/1ee50b5eb15b47c188b3bdf7a5f8ee1d
-[cq-site-master]: https://www.codacy.com/app/PlagueHO/CosmosDB?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=PlagueHO/CosmosDB&amp;utm_campaign=Badge_Grade
+[ap-image-main]: https://dev.azure.com/dscottraynsford/GitHub/_apis/build/status/PlagueHO.CosmosDB.main?branchName=main
+[ap-site-main]: https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4&_a=summary
+[ts-image-main]: https://img.shields.io/azure-devops/tests/dscottraynsford/GitHub/4/main
+[ts-site-main]: https://dev.azure.com/dscottraynsford/GitHub/_build/latest?definitionId=4&branchName=main
+[cq-image-main]: https://api.codacy.com/project/badge/Grade/1ee50b5eb15b47c188b3bdf7a5f8ee1d
+[cq-site-main]: https://www.codacy.com/app/PlagueHO/CosmosDB?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=PlagueHO/CosmosDB&amp;utm_campaign=Badge_Grade
