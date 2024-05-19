@@ -47,10 +47,35 @@ New-CosmosDbContext -Account <String> [-Database <String>] -ResourceGroupName <S
  [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
+### EntraIdToken
+
+```powershell
+New-CosmosDbContext -Account <String> [-Database <String>] -EntraIdToken <SecureString>
+ [-BackoffPolicy <BackoffPolicy>] [-Environment <Environment>]
+ [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+### EntraIdTokenAutogen
+
+```powershell
+New-CosmosDbContext -Account <String> [-Database <String>] -AutoGenerateEntraIdToken
+ [-BackoffPolicy <BackoffPolicy>] [-Environment <Environment>]
+ [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
 ### Token
 
 ```powershell
 New-CosmosDbContext -Account <String> [-Database <String>] -Token <ContextToken[]>
+ [-BackoffPolicy <BackoffPolicy>] [-Environment <Environment>]
+ [-WhatIf] [-Confirm] [<CommonParameters>]
+```
+
+### ConnectionString
+
+```powershell
+New-CosmosDbContext -ConnectionString <SecureString> [-Database <String>]
+ [-KeyType <String>] [-MasterKeyType <String>]
  [-BackoffPolicy <BackoffPolicy>] [-Environment <Environment>]
  [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
@@ -157,6 +182,37 @@ PS C:\> $cosmosDbContext = New-CosmosDbContext -Account 'AlternateCloud' -Databa
 Creates a CosmosDB context specifying the master key manually connecting
 to an custom Cosmos DB endpoint.
 
+### Example 9
+
+```powershell
+PS C:\> $connectionString = Get-CosmosDbAccountConnectionString -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
+PS C:\> $cosmosDbContext = New-CosmosDbContext -ConnectionString ($connectionString | ConvertTo-SecureString -AsPlainText -Force) -Database 'MyDatabase' -MasterKeyType 'PrimaryMasterKey'
+```
+
+Creates a CosmosDB context specifying the connection string connecting
+to the Cosmos DB account.
+
+### Example 10
+
+```powershell
+PS C:\> $entraIdToken = Get-CosmosDbEntraIdToken -Endpoint 'https://MyAzureCosmosDB.documents.azure.com/'
+PS C:\> $cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -EntraIdToken $entraIdToken
+```
+Creates a CosmosDB context specifying the an Entra ID OAuth2 token generated
+by the Entra ID service for the endpoint 'https://MyAzureCosmosDB.documents.azure.com/'. The
+identity it represents should have the appropriate RBAC permissions to access the Cosmos DB
+account.
+
+### Example 11
+
+```powershell
+PS C:\> $cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -AutoGenerateEntraIdToken
+```
+Creates a CosmosDB context with an Entra ID OAuth2 token generated automatically. This will use the
+Get-CosmosDbEntraIdToken function to generate the token using the Base URI for the context as the
+resource URL. This function requires that the Az.Account module is installed and that the user or
+principle is logged in and has the appropriate RBAC permissions to access the Cosmos DB account.
+
 ## PARAMETERS
 
 ### -Account
@@ -165,7 +221,7 @@ The account name of the Cosmos DB to access.
 
 ```yaml
 Type: String
-Parameter Sets: Account, CustomAzureAccount, CustomAccount, AzureAccount, Token
+Parameter Sets: Account, CustomAzureAccount, CustomAccount, AzureAccount, EntraIdToken, EntraIdTokenAutogen, Token
 Aliases:
 
 Required: True
@@ -202,6 +258,22 @@ Parameter Sets: (All)
 Aliases: cf
 
 Required: False
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -ConnectionString
+
+The connection string used to access the Cosmos DB account.
+
+```yaml
+Type: SecureString
+Parameter Sets: ConnectionString
+Aliases:
+
+Required: True
 Position: Named
 Default value: None
 Accept pipeline input: False
@@ -268,7 +340,7 @@ The supported values are:
 
 ```yaml
 Type: Environment
-Parameter Sets: Account, AzureAccount, Token
+Parameter Sets: Account, AzureAccount, ConnectionString, EntraIdToken, EntraIdTokenAutogen, Token
 Aliases:
 Accepted values: AzureChinaCloud, AzureCloud, AzureUSGovernment
 
@@ -320,7 +392,7 @@ will be deprecated in a future release. Do not use it.
 
 ```yaml
 Type: String
-Parameter Sets: Account, CustomAccount
+Parameter Sets: Account, CustomAccount, ConnectionString
 Aliases:
 Accepted values: master, resource
 
@@ -338,7 +410,7 @@ the Cosmos DB.
 
 ```yaml
 Type: String
-Parameter Sets: CustomAzureAccount, AzureAccount
+Parameter Sets: CustomAzureAccount, AzureAccount, ConnectionString
 Aliases:
 Accepted values: PrimaryMasterKey, SecondaryMasterKey, PrimaryReadonlyMasterKey, SecondaryReadonlyMasterKey
 
@@ -381,6 +453,41 @@ Cosmos DB.
 Type: String
 Parameter Sets: CustomAzureAccount, AzureAccount
 Aliases: ResourceGroup
+
+Required: True
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -EntraIdToken
+
+This contains an Entra ID OAuth2 token that will be used to
+authenticate to the account, database or collection.
+
+```yaml
+Type: SecureString
+Parameter Sets: EntraIdToken
+Aliases:
+
+Required: True
+Position: Named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -AutoGenerateEntraIdToken
+
+This switch causes this function to request an OAuth2 token
+using the Base URI for the context as the resource URL from
+Entra ID using the Az.Account Get-AzAccessToken function.
+
+```yaml
+Type: SecureString
+Parameter Sets: EntraIdTokenAutogen
+Aliases:
 
 Required: True
 Position: Named

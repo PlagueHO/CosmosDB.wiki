@@ -22,13 +22,16 @@
 - [Installation](#installation)
 - [Getting Started](#getting-started)
   - [Working with Contexts](#working-with-contexts)
+    - [Create a Context using an Entra ID Authorization Token](create-a-context-using-an-entra-id-authorization-token)
+      - [Configuring Role-Based Access Control (RBAC) with Entra ID](#configuring-role-based-access-control-rbac-with-entra-id)
+      - [Database Operations allowed by Role-Based Access Control](#database-operations-allowed-by-role-based-access-control)
     - [Create a Context specifying the Key Manually](#create-a-context-specifying-the-key-manually)
+    - [Use CosmosDB Module to Retrieve Key from Azure Management Portal](#use-cosmosdb-module-to-retrieve-key-from-azure-management-portal)
+    - [Create a Context from Resource Authorization Tokens](#create-a-context-from-resource-authorization-tokens)
     - [Create a Context for a Cosmos DB in Azure US Government Cloud](#create-a-context-for-a-cosmos-db-in-azure-us-government-cloud)
     - [Create a Context for a Cosmos DB in Azure China Cloud (Mooncake)](#create-a-context-for-a-cosmos-db-in-azure-china-cloud-mooncake)
     - [Create a Context for a Cosmos DB with a Custom Endpoint](#create-a-context-for-a-cosmos-db-with-a-custom-endpoint)
-    - [Use CosmosDB Module to Retrieve Key from Azure Management Portal](#use-cosmosdb-module-to-retrieve-key-from-azure-management-portal)
     - [Create a Context for a Cosmos DB Emulator](#create-a-context-for-a-cosmos-db-emulator)
-    - [Create a Context from Resource Authorization Tokens](#create-a-context-from-resource-authorization-tokens)
   - [Working with Accounts](#working-with-accounts)
   - [Working with Databases](#working-with-databases)
   - [Working with Offers](#working-with-offers)
@@ -81,16 +84,15 @@ For more information on the Cosmos DB Rest APIs, see [this link](https://docs.mi
 
 This module requires the following:
 
-- Windows PowerShell 5.x or PowerShell 6.x:
-  - **Az.Profile** and **Az.Resources** PowerShell modules
-    are required if using `New-CosmosDbContext -ResourceGroupName $resourceGroup`
-    or `*-CosmosDbAccount` functions.
+- Windows PowerShell 5.x, PowerShell Core 6.x or PowerShell 7.x
 
-> Note: As of 3.0.0.0 of the CosmosDB module, support for **AzureRm** and
-> **AzureRm.NetCore** PowerShell modules has been deprecated due to being
-> superceeded by the **Az** modules. If it is a requirement that **AzureRm**
-> or **AzureRm.NetCore** modules are used then you will need to remain on
-> CosmosDB module 2.x.
+### PowerShell Module Dependencies
+
+- **Az.Account**: v2.19.0 or newer.
+- **Az.Resources**: 6.16.2 or newer.
+
+These modules are required if using `New-CosmosDbContext -ResourceGroupName $resourceGroup`
+or `*-CosmosDbAccount` functions.
 
 ## Recommended Knowledge
 
@@ -129,7 +131,94 @@ the Azure management portal for you.
 
 ### Working with Contexts
 
+#### Create a Context Using an Entra ID Authorization Token
+
+You can create a context object that can include use an _Entra ID Authorization Token_
+that will be used to authenticate requests to Cosmos DB.
+
+> Important: This is a recommended security practice to use when you've
+> [configured role-based access control with Microsoft Entra ID](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac)
+> on your Azure Cosmos DB account. It will help you keep your account secure
+> by not exposing the primary or secondary keys in your code.
+
+To create a context object using an _Entra ID Authorization Token_ you will need
+to set the `EntraIdToken` parameter to the token you have retrieved from Entra ID
+for the identity that you have given appropriate permissions to the `account`,
+`database` and/or `collection`. See [this page](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac#concepts) for more infomration.
+
+```powershell
+# Get an OAuth2 resource token from Entra ID for the Cosmos DB account.
+# This will use the currently logged in user to authenticate to Entra ID to
+# get the token. There are many other ways of doing this.
+$entraIdOAuthToken = Get-CosmosDbEntraIdToken -Endpoint 'https://MyAzureCosmosDB.documents.azure.com'
+
+$newCosmosDbContextParams  = @{
+    Account      = 'MyAzureCosmosDB'
+    EntraIdToken = $entraIdOAuthToken
+}
+$accountContext = New-CosmosDbContext @newCosmosDbContextParams
+Get-CosmosDbCollection -Context $accountContext -Id MyNewCollection
+```
+
+An alternate method is to allow the New-CosmosDbContext cmdlet to retrieve the
+Entra ID token for you. This will require you to have already logged into Azure
+and will use the base URI detected for the account as the resource URI for the
+token request.
+
+```powershell
+$newCosmosDbContextParams  = @{
+    Account      = 'MyAzureCosmosDB'
+    AutoGenerateEntraIdToken = $true
+}
+$accountContext = New-CosmosDbContext @newCosmosDbContextParams
+Get-CosmosDbCollection -Context $accountContext -Id MyNewCollection
+```
+
+> Important: Using an Entra ID Authorization Token is only supported by setting it
+> in a CosmosDB.Context object and passing that to the commands you want to execute.
+> Not all commands support this method of authentication. If you need to use a command
+> that doesn't support this method of authentication, you will need to use one of the
+> other methods of authentication. See the [Database Operations allowed by Role-Based Access Control](#database-operations-allowed-by-role-based-access-control)
+> section for more information.
+
+##### Configuring Role-Based Access Control (RBAC) with Entra ID
+
+There are several ways to configure a Cosmos DB Account with Role-Based Access Control,
+including:
+
+ - *Azure Bicep*: An example can be found in the [\tests\TestHelper\AzureDeploy\CosmosDb.bicep](\tests\TestHelper\AzureDeploy\CosmosDb.bicep) file.
+ - *Azure PowerShell*: The integration tests use this method.
+ - *AzCli*.
+
+> Important Note: One thing I found when adding a SQL Role Assignment to the Cosmos DB
+> Account (or Database or Container) is that the principal ID must be the Object ID of
+> the user, group or service principal that you want to assign the role to. You can't use
+> the Application ID for this value.
+
+For more information on how to configure Role-Based Access Control with Entra ID, see the
+[Configure role-based access control with Microsoft Entra ID for your Azure Cosmos DB account](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac)
+page.
+
+##### Database Operations allowed by Role-Based Access Control
+
+Only a subset of all the operations that can be performed on a Cosmos DB account are
+allowed by Role-Based Access Control. The following operations are allowed:
+This permission model covers only database operations that involve reading and writing data. It does not cover any kind of management operations on management resources, including:
+
+- Create/Replace/Delete Database
+- Create/Replace/Delete Container
+- Read/Replace Container Throughput
+- Create/Replace/Delete/Read Stored Procedures
+- Create/Replace/Delete/Read Triggers
+- Create/Replace/Delete/Read User Defined Functions
+
+For more information on this, please see the [Role-based access control (RBAC) with Azure Cosmos DB](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac#permission-model) page.
+
 #### Create a Context specifying the Key Manually
+
+> Note: This method of authenticating to Cosmos DB is not recommended for
+> production use. It is recommended to use the _Entra ID Authorization Token_
+> method described above.
 
 First convert your key into a secure string:
 
@@ -141,27 +230,66 @@ Use the key secure string, Azure Cosmos DB account name and database to
 create a context variable:
 
 ```powershell
-$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey
+$cosmosDbContext = New-CosmosDbContext -Account MyAzureCosmosDB -Database MyDatabase -Key $primaryKey
 ```
 
+#### Use CosmosDB Module to Retrieve Key from Azure Management Portal
+
+> Note: This method of authenticating to Cosmos DB is not recommended for
+> production use. It is recommended to use the _Entra ID Authorization Token_
+> method described above.
+
+To create a context object so that the _CosmosDB PowerShell module_
+retrieves the primary or secondary key from the Azure Management
+Portal, use the following command:
+
+```powershell
+$cosmosDbContext = New-CosmosDbContext -Account MyAzureCosmosDB -Database MyDatabase -ResourceGroupName MyCosmosDbResourceGroup -MasterKeyType SecondaryMasterKey
+```
+
+_Note: if PowerShell is not connected to Azure then an interactive
+Azure login will be initiated. If PowerShell is already connected to
+an account that doesn't contain the Cosmos DB you wish to connect to then
+you will first need to connect to the correct account using the
+`Connect-AzAccount` cmdlet._
+
+#### Create a Context from Resource Authorization Tokens
+
+> Note: This method of authenticating to Cosmos DB is better than using master key
+> authentication, as it provides the ability to limit access to specific resources.
+> However, it is recommended to use the _Entra ID Authorization Token_ method
+> described above if possible.
+
+See the section [Using Resource Authorization Tokens](#using-resource-authorization-tokens)
+for instructions on how to create a Context object containing one or more _Resource
+Authorization Tokens_.
+
 #### Create a Context for a Cosmos DB in Azure US Government Cloud
+
+> Note: This method of authenticating to Cosmos DB is not recommended for
+> production use. It is recommended to use the _Entra ID Authorization Token_
+> method described above.
 
 Use the key secure string, Azure Cosmos DB account name and database to
 create a context variable and set the `Environment` parameter to
 `AzureUSGovernment`:
 
 ```powershell
-$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -Environment AzureUSGovernment
+$cosmosDbContext = New-CosmosDbContext -Account MyAzureCosmosDB -Database MyDatabase -Key $primaryKey -Environment AzureUSGovernment
 ```
 
 #### Create a Context for a Cosmos DB in Azure China Cloud (Mooncake)
+
+> Note: This method of authenticating to Cosmos DB is not recommended for
+> production use. It is recommended to use the _Entra ID Authorization Token_
+> method described above.
 
 Use the key secure string, Azure Cosmos DB account name and database to
 create a context variable and set the `Environment` parameter to
 `AzureChinaCloud`:
 
 ```powershell
-$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -Environment AzureChinaCloud
+$cosmosDbContext = New-CosmosDbContext -Account MyAzureCosmosDB -Database MyDatabase -Key $primaryKey -Environment AzureChinaCloud
 ```
 
 #### Create a Context for a Cosmos DB with a Custom Endpoint
@@ -170,24 +298,8 @@ Use the key secure string, Azure Cosmos DB account name, database and
 Cosmos DB custom endpoint hostname:
 
 ```powershell
-$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -EndpointHostname 'documents.eassov.com'
+$cosmosDbContext = New-CosmosDbContext -Account MyAzureCosmosDB -Database MyDatabase -Key $primaryKey -EndpointHostname documents.eassov.com
 ```
-
-#### Use CosmosDB Module to Retrieve Key from Azure Management Portal
-
-To create a context object so that the _CosmosDB PowerShell module_
-retrieves the primary or secondary key from the Azure Management
-Portal, use the following command:
-
-```powershell
-$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -ResourceGroupName 'MyCosmosDbResourceGroup' -MasterKeyType 'SecondaryMasterKey'
-```
-
-_Note: if PowerShell is not connected to Azure then an interactive
-Azure login will be initiated. If PowerShell is already connected to
-an account that doesn't contain the Cosmos DB you wish to connect to then
-you will first need to connect to the correct account using the
-`Connect-AzAccount` cmdlet._
 
 #### Create a Context for a Cosmos DB Emulator
 
@@ -197,7 +309,7 @@ a context for a Cosmos DB emulator installed on the localhost use the
 following command:
 
 ```powershell
-$cosmosDbContext = New-CosmosDbContext -Emulator -Database 'MyDatabase'
+$cosmosDbContext = New-CosmosDbContext -Emulator -Database MyDatabase
 ```
 
 You can also provide a custom URI if the emulator is hosted on another
@@ -205,14 +317,8 @@ machine or an alternate port as well as specifying an alternate Key to use:
 
 ```powershell
 $primaryKey = ConvertTo-SecureString -String 'GFJqJesi2Rq910E0G7P4WoZkzowzbj23Sm9DUWFX0l0P8o16mYyuaZBN00Nbtj9F1QQnumzZKSGZwknXGERrlA==' -AsPlainText -Force
-$cosmosDbContext = New-CosmosDbContext -Emulator -Database 'MyDatabase' -Uri 'https://cosmosdbemulator.contoso.com:9081' -Key $primaryKey
+$cosmosDbContext = New-CosmosDbContext -Emulator -Database MyDatabase -Uri https://cosmosdbemulator.contoso.com:9081 -Key $primaryKey
 ```
-
-#### Create a Context from Resource Authorization Tokens
-
-See the section [Using Resource Authorization Tokens](#using-resource-authorization-tokens)
-for instructions on how to create a Context object containing one or more _Resource
-Authorization Tokens_.
 
 ### Working with Accounts
 
@@ -227,33 +333,33 @@ _Note: You must have first logged PowerShell into Azure using the
 Create a new Cosmos DB account in Azure:
 
 ```powershell
-New-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -Location 'WestUS'
+New-CosmosDbAccount -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup -Location WestUS
 ```
 
 Get the properties of an existing Cosmos DB account in Azure:
 
 ```powershell
-Get-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
+Get-CosmosDbAccount -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup
 ```
 
 Get a Secure String containing the Primary Master Key for an
 account in Azure:
 
 ```powershell
-$key = Get-CosmosDbAccountMasterKey -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
+$key = Get-CosmosDbAccountMasterKey -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup
 ```
 
 Get a Secure String containing the Secondary Readonly Master Key for an
 account in Azure:
 
 ```powershell
-$key = Get-CosmosDbAccountMasterKey -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -MasterKeyType 'SecondaryReadonlyMasterKey'
+$key = Get-CosmosDbAccountMasterKey -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup -MasterKeyType SecondaryReadonlyMasterKey
 ```
 
 Regenerate the Primary Readonly Master Key for an account in Azure:
 
 ```powershell
-New-CosmosDbAccountMasterKey -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -MasterKeyType 'PrimaryReadonlyMasterKey'
+New-CosmosDbAccountMasterKey -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup -MasterKeyType PrimaryReadonlyMasterKey
 ```
 
 Get the connection strings used to connect to an existing Cosmos DB
@@ -263,19 +369,19 @@ account in Azure:
 > Provider. See [this issue](https://github.com/Azure/azure-powershell/issues/3650) for more information.
 
 ```powershell
-Get-CosmosDbAccountConnectionString -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
+Get-CosmosDbAccountConnectionString -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup
 ```
 
 Update an existing Cosmos DB account in Azure:
 
 ```powershell
-Set-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup' -Location 'WestUS' -DefaultConsistencyLevel 'Strong'
+Set-CosmosDbAccount -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup -Location WestUS -DefaultConsistencyLevel Strong
 ```
 
 Delete an existing Cosmos DB account in Azure:
 
 ```powershell
-Remove-CosmosDbAccount -Name 'MyAzureCosmosDB' -ResourceGroupName 'MyCosmosDbResourceGroup'
+Remove-CosmosDbAccount -Name MyAzureCosmosDB -ResourceGroupName MyCosmosDbResourceGroup
 ```
 
 ### Working with Databases
@@ -284,21 +390,21 @@ Create a new database in the Cosmos DB account with database throughput
 provisioned at 1200 RU/s:
 
 ```powershell
-New-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase' -OfferThroughput 1200
+New-CosmosDbDatabase -Context $cosmosDbContext -Id MyDatabase -OfferThroughput 1200
 ```
 
 Create a new database in the Cosmos DB account with autoscaling throughput
 with a maximum of 40,000 RU/s down to a minimum of 4,000 RU/s:
 
 ```powershell
-New-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase' -AutoscaleThroughput 40000
+New-CosmosDbDatabase -Context $cosmosDbContext -Id MyDatabase -AutoscaleThroughput 40000
 ```
 
 Create a new database in the Cosmos DB account that will have throughput
 provisioned at the collection rather than the database:
 
 ```powershell
-New-CosmosDbDatabase -Context $cosmosDbContext -Id 'DatabaseWithCollectionThroughput'
+New-CosmosDbDatabase -Context $cosmosDbContext -Id DatabaseWithCollectionThroughput
 ```
 
 Get a list of databases in the Cosmos DB account:
@@ -310,7 +416,7 @@ Get-CosmosDbDatabase -Context $cosmosDbContext
 Get the specified database from the Cosmos DB account:
 
 ```powershell
-Get-CosmosDbDatabase -Context $cosmosDbContext -Id 'MyDatabase'
+Get-CosmosDbDatabase -Context $cosmosDbContext -Id MyDatabase
 ```
 
 ### Working with Offers
@@ -330,7 +436,7 @@ Get-CosmosDbOffer -Context $cosmosDbContext -Query 'SELECT * FROM root WHERE (ro
 Update an existing V2 offer to set a different throughput:
 
 ```powershell
-Get-CosmosDbOffer -Context $cosmosDbContext -Id 'lyiu' |
+Get-CosmosDbOffer -Context $cosmosDbContext -Id lyiu |
     Set-CosmosDbOffer -Context $cosmosDbContext -OfferThroughput 1000 -OfferIsRUPerMinuteThroughputEnabled $true
 ```
 
@@ -353,7 +459,7 @@ Create a collection in the database with the partition key 'id' and
 the offer throughput of 50,000 RU/s:
 
 ```powershell
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -OfferThroughput 50000
+New-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection -PartitionKey id -OfferThroughput 50000
 ```
 
 Create a collection in the database with the partition key 'id' using
@@ -361,13 +467,13 @@ autoscaling with the maximum throughput of 40,000 RU/s and a mimimum of
 4,000 RU/s:
 
 ```powershell
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -AutoscaleThroughput 40000
+New-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection -PartitionKey id -AutoscaleThroughput 40000
 ```
 
 Get a specified collection from a database:
 
 ```powershell
-Get-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection'
+Get-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection
 ```
 
 Get the first 5 collections from a database with a continuation token to
@@ -388,7 +494,7 @@ $collections = Get-CosmosDbCollection -Context $cosmosDbContext -MaxItemCount 5 
 Delete a collection from the database:
 
 ```powershell
-Remove-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection'
+Remove-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection
 ```
 
 #### Creating a Collection with a custom Indexing Policy
@@ -412,7 +518,7 @@ $indexNumberRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataTyp
 $indexPointSpatial = New-CosmosDbCollectionIncludedPathIndex -Kind Spatial -DataType Point
 $indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange, $indexNumberRange, $indexPointSpatial
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -IndexingPolicy $indexingPolicy
+New-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection -PartitionKey id -IndexingPolicy $indexingPolicy
 ```
 
 > **Important Index Notes**
@@ -446,17 +552,17 @@ also includes two composite indexes, each consisting of two paths:
 ```powershell
 $compositeIndex = @(
     @(
-        (New-CosmosDbCollectionCompositeIndexElement -Path '/name' -Order 'Ascending'),
-        (New-CosmosDbCollectionCompositeIndexElement -Path '/age' -Order 'Ascending')
+        (New-CosmosDbCollectionCompositeIndexElement -Path /name -Order Ascending ),
+        (New-CosmosDbCollectionCompositeIndexElement -Path /age -Order Ascending )
     ),
     @(
-        (New-CosmosDbCollectionCompositeIndexElement -Path '/name' -Order 'Ascending'),
-        (New-CosmosDbCollectionCompositeIndexElement -Path '/age' -Order 'Descending')
+        (New-CosmosDbCollectionCompositeIndexElement -Path /name -Order Ascending ),
+        (New-CosmosDbCollectionCompositeIndexElement -Path /age -Order Descending )
     )
 )
 $indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*'
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath -CompositeIndex $compositeIndex
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -IndexingPolicy $indexingPolicy
+New-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection -PartitionKey id -IndexingPolicy $indexingPolicy
 ```
 
 #### Update an existing Collection with a new Indexing Policy
@@ -469,7 +575,7 @@ and then applying it using the `Set-CosmosDbCollection` function:
 $indexStringRange = New-CosmosDbCollectionIncludedPathIndex -Kind Range -DataType String
 $indexIncludedPath = New-CosmosDbCollectionIncludedPath -Path '/*' -Index $indexStringRange
 $indexingPolicy = New-CosmosDbCollectionIndexingPolicy -Automatic $true -IndexingMode Consistent -IncludedPath $indexIncludedPath
-Set-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -IndexingPolicy $indexingPolicy
+Set-CosmosDbCollection -Context $cosmosDbContext -Id MyExistingCollection -IndexingPolicy $indexingPolicy
 ```
 
 After updating a collection with an indexing policy it will take some
@@ -479,8 +585,8 @@ evaluate the value of the
 
 ```powershell
 PS C:\> $ResponseHeader = $null
-PS C:\> $collections = Get-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -ResponseHeader ([ref] $ResponseHeader)
-PS C:\> $indexUpdateProgress = Get-CosmosDbResponseHeaderAttribute -ResponseHeader $ResponseHeader -HeaderName 'x-ms-documentdb-collection-index-transformation-progress'
+PS C:\> $collections = Get-CosmosDbCollection -Context $cosmosDbContext -Id MyExistingCollection -ResponseHeader ([ref] $ResponseHeader)
+PS C:\> $indexUpdateProgress = Get-CosmosDbResponseHeaderAttribute -ResponseHeader $ResponseHeader -HeaderName x-ms-documentdb-collection-index-transformation-progress
 ```
 
 #### Creating a Collection with a custom Indexing Policy using JSON
@@ -514,7 +620,7 @@ $indexingPolicyJson = @'
     ]
 }
 '@
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -IndexingPolicyJson $indexingPolicyJson
+New-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection -PartitionKey id -IndexingPolicyJson $indexingPolicyJson
 ```
 
 #### Creating a Collection with a custom Unique Key Policy
@@ -530,10 +636,10 @@ with the first unique key combining '/name' and '/address' and the second
 unique key is set to '/email'.
 
 ```powershell
-$uniqueKeyNameAddress = New-CosmosDbCollectionUniqueKey -Path '/name', '/address'
-$uniqueKeyEmail = New-CosmosDbCollectionUniqueKey -Path '/email'
+$uniqueKeyNameAddress = New-CosmosDbCollectionUniqueKey -Path /name, /address
+$uniqueKeyEmail = New-CosmosDbCollectionUniqueKey -Path /email
 $uniqueKeyPolicy = New-CosmosDbCollectionUniqueKeyPolicy -UniqueKey $uniqueKeyNameAddress, $uniqueKeyEmail
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'MyNewCollection' -PartitionKey 'id' -UniqueKeyPolicy $uniqueKeyPolicy
+New-CosmosDbCollection -Context $cosmosDbContext -Id MyNewCollection -PartitionKey id -UniqueKeyPolicy $uniqueKeyPolicy
 ```
 
 For more information on how Cosmos DB indexes documents, see [this page](https://docs.microsoft.com/azure/cosmos-db/unique-keys).
@@ -545,10 +651,10 @@ assembling a Unique Key Policy using the method in the previous section
 and then applying it using the `Set-CosmosDbCollection` function:
 
 ```powershell
-$uniqueKeyNameAddress = New-CosmosDbCollectionUniqueKey -Path '/name', '/address'
-$uniqueKeyEmail = New-CosmosDbCollectionUniqueKey -Path '/email'
+$uniqueKeyNameAddress = New-CosmosDbCollectionUniqueKey -Path /name, /address
+$uniqueKeyEmail = New-CosmosDbCollectionUniqueKey -Path /email
 $uniqueKeyPolicy = New-CosmosDbCollectionUniqueKeyPolicy -UniqueKey $uniqueKeyNameAddress, $uniqueKeyEmail
-Set-CosmosDbCollection -Context $cosmosDbContext -Id 'MyExistingCollection' -IndexingPolicy $indexingPolicy
+Set-CosmosDbCollection -Context $cosmosDbContext -Id MyExistingCollection -IndexingPolicy $indexingPolicy
 ```
 
 #### Creating a Collection without a Partition Key
@@ -564,7 +670,7 @@ Create a collection in the database with the offer throughput of 2500 RU/s
 and without a partition key:
 
 ```powershell
-New-CosmosDbCollection -Context $cosmosDbContext -Id 'NonPartitionedCollection' -OfferThroughput 2500
+New-CosmosDbCollection -Context $cosmosDbContext -Id NonPartitionedCollection -OfferThroughput 2500
 ```
 
 ### Working with Documents
@@ -575,14 +681,12 @@ the partition key:
 ```powershell
 0..9 | Foreach-Object {
     $id = $([Guid]::NewGuid().ToString())
-    $document = @"
-{
-    `"id`": `"$id`",
-    `"content`": `"Some string`",
-    `"more`": `"Some other string`"
-}
-"@
-    New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document -PartitionKey $id
+    $document = @{
+        id      = $id
+        content = "Some string"
+        more    = "Some other string"
+    } | ConvertTo-Json
+    New-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -DocumentBody $document -PartitionKey $id
 }
 ```
 
@@ -591,20 +695,18 @@ database using the `id` as the partition key:
 
 ```powershell
 $id = $([Guid]::NewGuid().ToString())
-$document = @"
-{
-    `"id`": `"$id`",
-    `"content`": `"杉本 司`"
-}
-"@
-New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentBody $document -Encoding 'UTF-8' -PartitionKey $id
+$document = @{
+    id      = $id
+    content = "杉本 司"
+} | ConvertTo-Json
+New-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -DocumentBody $document -Encoding 'UTF-8' -PartitionKey $id
 ```
 
 Return a document with a specific Id from a collection in the database using
 the document ID as the partition key:
 
 ```powershell
-Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -PartitionKey $documents[0].id
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -Id $documents[0].id -PartitionKey $documents[0].id
 ```
 
 > **Note:** Because this is a partitioned collection, if you don't specify a partition
@@ -614,7 +716,7 @@ Get the first 5 documents from the collection in the database:
 
 ```powershell
 $ResponseHeader = $null
-$documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -MaxItemCount 5 -ResponseHeader ([ref] $ResponseHeader)
+$documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -MaxItemCount 5 -ResponseHeader ([ref] $ResponseHeader)
 $continuationToken = Get-CosmosDbContinuationToken -ResponseHeader $ResponseHeader
 ```
 
@@ -627,27 +729,25 @@ the continuation token found in the headers from the previous
 request:
 
 ```powershell
-$documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -MaxItemCount 5 -ContinuationToken $continuationToken
+$documents = Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -MaxItemCount 5 -ContinuationToken $continuationToken
 ```
 
 Replace the content of a document in a collection in the database:
 
 ```powershell
-$newDocument = @"
-{
-    `"id`": `"$($documents[0].id)`",
-    `"content`": `"New string`",
-    `"more`": `"Another new string`"
-}
-"@
-Set-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -DocumentBody $newDocument -PartitionKey $documents[0].id
+$newDocument = @{
+    id      = $documents[0].id
+    content = "New string"
+    more    = "Another new string"
+} | ConvertTo-Json
+Set-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -Id $documents[0].id -DocumentBody $newDocument -PartitionKey $documents[0].id
 ```
 
 Querying a collection in a database:
 
 ```powershell
 $query = "SELECT * FROM customers c WHERE (c.id = 'user@contoso.com')"
-Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Query $query
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -Query $query
 ```
 
 Querying a collection in a database using a parameterized query:
@@ -655,15 +755,18 @@ Querying a collection in a database using a parameterized query:
 ```powershell
 $query = "SELECT * FROM customers c WHERE (c.id = @id)"
 $queryParameters = @(
-    @{ name = "@id"; value="user@contoso.com"; }
+    @{
+        name  = "@id"
+        value = "user@contoso.com"
+    }
 )
-Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Query $query -QueryParameters $queryParameters
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -Query $query -QueryParameters $queryParameters
 ```
 
 Delete a document from a collection in the database:
 
 ```powershell
-Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id $documents[0].id -PartitionKey $documents[0].id
+Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId MyNewCollection -Id $documents[0].id -PartitionKey $documents[0].id
 ```
 
 > **Note:** Because this is a partitioned collection, if you don't specify a partition
@@ -710,25 +813,23 @@ functionality is included for backwards compatibility only.
 `PartitionKey` parameter to be specified for the document:
 
 ```powershell
-$document = @"
-{
-    `"id`": `"en-us`",
-    `"locale`": `"English (US)`"
-}
-"@
-New-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'NonPartitionedCollection' -DocumentBody $document
+$document = @{
+    id      = "en-us"
+    locale  = "English (US)"
+} | ConvertTo-Json
+New-CosmosDbDocument -Context $cosmosDbContext -CollectionId NonPartitionedCollection -DocumentBody $document
 ```
 
 Get a document from a partitioned collection with a specific Id:
 
 ```powershell
-Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'NonPartitionedCollection' -Id 'en-us'
+Get-CosmosDbDocument -Context $cosmosDbContext -CollectionId NonPartitionedCollection -Id 'en-us'
 ```
 
 Delete a document from a partitioned collection in the database:
 
 ```powershell
-Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'NonPartitionedCollection' -Id 'en-us'
+Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId NonPartitionedCollection -Id 'en-us'
 ```
 
 ### Working with Attachments
@@ -736,31 +837,31 @@ Remove-CosmosDbDocument -Context $cosmosDbContext -CollectionId 'NonPartitionedC
 Create an attachment on a document in a collection:
 
 ```powershell
-New-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_1' -ContentType 'image/jpg' -Media 'www.bing.com'
+New-CosmosDbAttachment -Context $cosmosDbContext -CollectionId MyNewCollection -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id image_1 -ContentType 'image/jpg' -Media www.bing.com
 ```
 
 Get _all_ attachments for a document in a collection:
 
 ```powershell
-Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id
+Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId MyNewCollection -DocumentId $documents[0].id -PartitionKey $documents[0].id
 ```
 
 Get an attachment by Id for a document in a collection:
 
 ```powershell
-Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_1'
+Get-CosmosDbAttachment -Context $cosmosDbContext -CollectionId MyNewCollection -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id image_1
 ```
 
 Rename an attachment for a document in a collection:
 
 ```powershell
-Set-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_1' -NewId 'image_2'
+Set-CosmosDbAttachment -Context $cosmosDbContext -CollectionId MyNewCollection -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id image_1 -NewId image_2
 ```
 
 Delete an attachment from a document in collection:
 
 ```powershell
-Remove-CosmosDbAttachment -Context $cosmosDbContext -CollectionId 'MyNewCollection' -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id 'image_2'
+Remove-CosmosDbAttachment -Context $cosmosDbContext -CollectionId MyNewCollection -DocumentId $documents[0].id -PartitionKey $documents[0].id -Id image_2
 ```
 
 ### Working with Users
@@ -774,13 +875,13 @@ Get-CosmosDbUser -Context $cosmosDbContext
 Create a user in the database:
 
 ```powershell
-New-CosmosDbUser -Context $cosmosDbContext -Id 'dscottraynsford@contoso.com'
+New-CosmosDbUser -Context $cosmosDbContext -Id dscottraynsford@contoso.com
 ```
 
 Delete a user from the database:
 
 ```powershell
-Remove-CosmosDbUser -Context $cosmosDbContext -Id 'dscottraynsford@contoso.com'
+Remove-CosmosDbUser -Context $cosmosDbContext -Id dscottraynsford@contoso.com
 ```
 
 ### Working with Permissions
@@ -788,20 +889,20 @@ Remove-CosmosDbUser -Context $cosmosDbContext -Id 'dscottraynsford@contoso.com'
 Get a list of permissions for a user in the database:
 
 ```powershell
-Get-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com'
+Get-CosmosDbPermission -Context $cosmosDbContext -UserId dscottraynsford@contoso.com
 ```
 
 Create a permission for a user in the database with read access to a collection:
 
 ```powershell
-$collectionId = Get-CosmosDbCollectionResourcePath -Database 'MyDatabase' -Id 'MyNewCollection'
-New-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com' -Id 'r_mynewcollection' -Resource $collectionId -PermissionMode Read
+$collectionId = Get-CosmosDbCollectionResourcePath -Database MyDatabase -Id MyNewCollection
+New-CosmosDbPermission -Context $cosmosDbContext -UserId dscottraynsford@contoso.com -Id r_mynewcollection -Resource $collectionId -PermissionMode Read
 ```
 
 Remove a permission for a user from the database:
 
 ```powershell
-Remove-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com' -Id 'r_mynewcollection'
+Remove-CosmosDbPermission -Context $cosmosDbContext -UserId dscottraynsford@contoso.com -Id r_mynewcollection
 ```
 
 ### Using Resource Authorization Tokens
@@ -844,21 +945,23 @@ the validity of a token can be validated and reported on without making
 a request to the Cosmos DB server.
 
 ```powershell
-$collectionId = Get-CosmosDbCollectionResourcePath -Database 'MyDatabase' -Id 'MyNewCollection'
-$permission = Get-CosmosDbPermission -Context $cosmosDbContext -UserId 'dscottraynsford@contoso.com' -Id 'r_mynewcollection' -Resource $collectionId -TokenExpiry 7200
+$collectionId = Get-CosmosDbCollectionResourcePath -Database MyDatabase -Id MyNewCollection
+$permission = Get-CosmosDbPermission -Context $cosmosDbContext -UserId dscottraynsford@contoso.com -Id r_mynewcollection -Resource $collectionId -TokenExpiry 7200
 # Future features planned to make creation of a resource context token from a permission easier
-$contextToken = New-CosmosDbContextToken `
-    -Resource $collectionId `
-    -TimeStamp $permission[0].Timestamp `
-    -TokenExpiry 7200 `
-    -Token (ConvertTo-SecureString -String $permission[0].Token -AsPlainText -Force)
-$resourceContext = New-CosmosDbContext `
-    -Account $cosmosDBContext.Account
-    -Database 'MyDatabase' `
-    -Token $contextToken
-Get-CosmosDbCollection `
-    -Context $resourceContext `
-    -Id 'MyNewCollection' `
+$tokenParams = @{
+    Resource    = $collectionId
+    TimeStamp   = $permission[0].Timestamp
+    TokenExpiry = 7200
+    Token       = (ConvertTo-SecureString -String $permission[0].Token -AsPlainText -Force)
+}
+$contextToken = New-CosmosDbContextToken @tokenParams
+$resourceParams = @{
+    Account     = $cosmosDBContext.Account
+    Database    = MyDatabase
+    Token       = $contextToken
+}
+$resourceContext = New-CosmosDbContext @resourceParams
+Get-CosmosDbCollection -Context $resourceContext -Id MyNewCollection
 ```
 
 ### Working with Triggers
@@ -866,7 +969,7 @@ Get-CosmosDbCollection `
 Get a list of triggers for a collection in the database:
 
 ```powershell
-Get-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection'
+Get-CosmosDbTrigger -Context $cosmosDbContext -CollectionId MyNewCollection
 ```
 
 Create a trigger for a collection in the database that executes after all operations:
@@ -903,7 +1006,7 @@ function updateMetadata() {
     }
 }
 '@
-New-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -TriggerBody $body -TriggerOperation All -TriggerType Post
+New-CosmosDbTrigger -Context $cosmosDbContext -CollectionId MyNewCollection -Id MyTrigger -TriggerBody $body -TriggerOperation All -TriggerType Post
 ```
 
 Update an existing trigger for a collection in the database to execute before
@@ -941,13 +1044,13 @@ function updateMetadata() {
     }
 }
 '@
-Set-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger' -Body $body -TriggerOperation All -TriggerType Pre
+Set-CosmosDbTrigger -Context $cosmosDbContext -CollectionId MyNewCollection -Id MyTrigger -Body $body -TriggerOperation All -TriggerType Pre
 ```
 
 Remove a trigger for a collection from the database:
 
 ```powershell
-Remove-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'MyTrigger'
+Remove-CosmosDbTrigger -Context $cosmosDbContext -CollectionId MyNewCollection -Id MyTrigger
 ```
 
 ### Working with Stored Procedures
@@ -955,7 +1058,7 @@ Remove-CosmosDbTrigger -Context $cosmosDbContext -CollectionId 'MyNewCollection'
 Get a list of stored procedures for a collection in the database:
 
 ```powershell
-Get-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection'
+Get-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId MyNewCollection
 ```
 
 Create a stored procedure for a collection in the database:
@@ -969,7 +1072,7 @@ function () {
     response.setBody("Hello, World");
 }
 '@
-New-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $body
+New-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId MyNewCollection -Id spHelloWorld -StoredProcedureBody $body
 ```
 
 Update an existing stored procedure for a collection in the database:
@@ -983,19 +1086,19 @@ function (personToGreet) {
     response.setBody("Hello, " + personToGreet);
 }
 '@
-Set-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureBody $body
+Set-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId MyNewCollection -Id spHelloWorld -StoredProcedureBody $body
 ```
 
 Execute a stored procedure for a collection from the database:
 
 ```powershell
-Invoke-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld' -StoredProcedureParameters @('PowerShell')
+Invoke-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId MyNewCollection -Id spHelloWorld -StoredProcedureParameters @('PowerShell')
 ```
 
 Remove a stored procedure for a collection from the database:
 
 ```powershell
-Remove-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'spHelloWorld'
+Remove-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId MyNewCollection -Id spHelloWorld
 ```
 
 ### Working with User Defined Functions
@@ -1003,7 +1106,7 @@ Remove-CosmosDbStoredProcedure -Context $cosmosDbContext -CollectionId 'MyNewCol
 Get a list of user defined functions for a collection in the database:
 
 ```powershell
-Get-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection'
+Get-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId MyNewCollection
 ```
 
 Create a user defined function for a collection in the database:
@@ -1020,7 +1123,7 @@ function tax(income) {
         return income * 0.4;
 }
 '@
-New-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -UserDefinedFunctionBody $body
+New-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId MyNewCollection -Id udfTax -UserDefinedFunctionBody $body
 ```
 
 Update an existing user defined function for a collection in the database:
@@ -1037,13 +1140,13 @@ function tax(income) {
         return income * 0.4;
 }
 '@
-Set-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax' -Body $body
+Set-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId MyNewCollection -Id udfTax -Body $body
 ```
 
 Remove a user defined function for a collection from the database:
 
 ```powershell
-Remove-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId 'MyNewCollection' -Id 'udfTax'
+Remove-CosmosDbUserDefinedFunction -Context $cosmosDbContext -CollectionId MyNewCollection -Id udfTax
 ```
 
 ### How to Handle Exceeding Provisioned Throughput
@@ -1065,7 +1168,7 @@ To configure a Back-off Policy, use the `New-CosmosDbBackoffPolicy` function:
 
 ```powershell
 $backoffPolicy = New-CosmosDbBackoffPolicy -MaxRetries 5
-$cosmosDbContext = New-CosmosDbContext -Account 'MyAzureCosmosDB' -Database 'MyDatabase' -Key $primaryKey -BackoffPolicy $backoffPolicy
+$cosmosDbContext = New-CosmosDbContext -Account MyAzureCosmosDB -Database MyDatabase -Key $primaryKey -BackoffPolicy $backoffPolicy
 ```
 
 This will cause any functions that use the Context to automatically retry up to
@@ -1148,11 +1251,11 @@ on the following systems:
   - Windows Server 2019: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
   - Windows Server 2022: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
 - Linux (using PowerShell 7.x):
-  - Ubuntu 18.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
   - Ubuntu 20.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - Ubuntu 22.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
 - macOS (using PowerShell Core 6.x - to be changed to in future 7.x):
-  - macOS 10.15: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
   - macOS 11: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
+  - macOS 12: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
 
 > This module is no longer tested on PowerShell Core 6.x as PowerShell 7.x
 > should be used. It should still work, but will no longer be verified. Issues with
