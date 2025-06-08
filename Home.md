@@ -14,6 +14,38 @@
 | ------ | ---------------------------------- | -----------------------------------| ---------------------------------- |
 | main   | [![ap-image-main][]][ap-site-main] | [![ts-image-main][]][ts-site-main] | [![cq-image-main][]][cq-site-main] |
 
+## Introduction
+
+This PowerShell module provides cmdlets for accessing Cosmos DB collections via the
+[Azure Cosmos DB REST API](https://learn.microsoft.com/rest/api/cosmos-db/).
+It makes it easy to perform CRUD operations on Cosmos DB collections and documents
+and related entities while also implementing role-based access control or token-based
+authentication.
+
+> [!IMPORTANT]
+> The _CosmosDB PowerShell module_ is **not** intended to be a replacement for the
+> [Az.CosmosDB](https://www.powershellgallery.com/packages/Az.CosmosDB). Although
+> there is some cross-over between the two modules, the _CosmosDB PowerShell
+> module_ is primarily intended to be used for accessing the documents within
+> collections using RBAC and token-based authentication. This is functionality that
+> the _Az.CosmosDB_ module does not _currently_ provide.
+
+The _CosmosDB PowerShell module_ enables management of:
+
+- [Attachments](#working-with-attachments)
+- [Collections](#working-with-collections)
+- [Databases](#working-with-databases)
+- [Documents](#working-with-documents)
+- [Offers](#working-with-offers)
+- [Permissions](#working-with-permissions)
+- [Stored Procedures](#working-with-stored-procedures)
+- [Triggers](#working-with-triggers)
+- [User Defined Functions](#working-with-user-defined-functions)
+- [Users](#working-with-users)
+
+The module uses the Cosmos DB (DocumentDB) Rest APIs. For more information on
+the Cosmos DB Rest APIs, see [this link](https://learn.microsoft.comrest/api/cosmos-db/restful-interactions-with-cosmosdb-resources).
+
 ## Table of Contents
 
 - [Introduction](#introduction)
@@ -59,27 +91,6 @@
 - [Change Log](#change-log)
 - [Links](#links)
 
-## Introduction
-
-This PowerShell module provides cmdlets for working with Azure Cosmos DB.
-
-The _CosmosDB PowerShell module_ enables management of:
-
-- [Attachments](#working-with-attachments)
-- [Collections](#working-with-collections)
-- [Databases](#working-with-databases)
-- [Documents](#working-with-documents)
-- [Offers](#working-with-offers)
-- [Permissions](#working-with-permissions)
-- [Stored Procedures](#working-with-stored-procedures)
-- [Triggers](#working-with-triggers)
-- [User Defined Functions](#working-with-user-defined-functions)
-- [Users](#working-with-users)
-
-The module uses the Cosmos DB (DocumentDB) Rest APIs.
-
-For more information on the Cosmos DB Rest APIs, see [this link](https://docs.microsoft.com/rest/api/documentdb/restful-interactions-with-documentdb-resources).
-
 ## Requirements
 
 This module requires the following:
@@ -88,8 +99,8 @@ This module requires the following:
 
 ### PowerShell Module Dependencies
 
-- **Az.Account**: v2.19.0 or newer.
-- **Az.Resources**: 6.16.2 or newer.
+- **Az.Accounts**: 5.0.0 and newer.
+- **Az.Resources**: 8.0.0 and newer.
 
 These modules are required if using `New-CosmosDbContext -ResourceGroupName $resourceGroup`
 or `*-CosmosDbAccount` functions.
@@ -98,7 +109,7 @@ or `*-CosmosDbAccount` functions.
 
 It is recommended that before using this module it is important to understand
 the fundamental concepts of Cosmos DB. This will ensure you have an optimal
-experience by adopting design patterns that align to Cosmos DB best practice.
+experience by adopting design patterns that align to Cosmos DB best practices.
 
 Users new to Cosmos DB should familiarize themselves with the following
 concepts:
@@ -134,18 +145,23 @@ the Azure management portal for you.
 #### Create a Context Using an Entra ID Authorization Token
 
 You can create a context object that can include use an _Entra ID Authorization Token_
-that will be used to authenticate requests to Cosmos DB.
+that will be used to authenticate requests to Cosmos DB. For more information on
+how to set up Role-Based Access Control (RBAC) for Cosmos DB accounts, see
+[use data plane role-based access control with Azure Cosmos DB for NoSQL](https://learn.microsoft.com/azure/cosmos-db/nosql/how-to-grant-data-plane-access)
 
 > [!IMPORTANT]
-> This is a recommended security practice to use when you've
-> [configured role-based access control with Microsoft Entra ID](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac)
-> on your Azure Cosmos DB account. It will help you keep your account secure
-> by not exposing the primary or secondary keys in your code.
+> This is the recommended method of authenticating to Cosmos DB for all scenarios.
+> Other methods are included for backwards compatibility and for low risk developer
+> scenarios. It is always recommended to use this method in production environments.
 
 To create a context object using an _Entra ID Authorization Token_ you will need
 to set the `EntraIdToken` parameter to the token you have retrieved from Entra ID
-for the identity that you have given appropriate permissions to the `account`,
-`database` and/or `collection`. See [this page](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac#concepts) for more information.
+for the **identity**.
+
+> [!IMPORTANT]
+> You must have assiged appropriate roles to the `account`, `database` and/or
+> `collection` for the **identity**. See [Create a Data Plane Role Assignment](#create-a-data-plane-role-assignment)
+> section for an example of doing this with PowerShell.
 
 ```powershell
 # Get an OAuth2 resource token from Entra ID for the Cosmos DB account.
@@ -207,25 +223,30 @@ Get-CosmosDbCollection -Context $accountContext -Id MyNewCollection
 There are several ways to configure a Cosmos DB Account with Role-Based Access Control,
 including:
 
-- _Azure Bicep_: An example can be found in the [\tests\TestHelper\AzureDeploy\CosmosDb.bicep](\tests\TestHelper\AzureDeploy\CosmosDb.bicep) file.
+- _Azure Bicep_: An example can be found in the
+    [\tests\TestHelper\AzureDeploy\CosmosDb.bicep](\tests\TestHelper\AzureDeploy\CosmosDb.bicep)
+    file.
 - _Azure PowerShell_: The integration tests use this method.
-- _AzCli_.
+- _Azure CLI_: This method is supported, but not tested.
 
 > [!IMPORTANT]
-> One thing I found when adding a SQL Role Assignment to the Cosmos DB
-> Account (or Database or Container) is that the principal ID must be the Object ID of
-> the user, group or service principal that you want to assign the role to. You can't use
-> the Application ID for this value.
+> When adding a SQL Role Assignment to the Cosmos DB Account (or Database or Container)
+> the principal ID must be the Object ID of the user, group or service principal
+> that you want to assign the role to. You can't use the Application ID for this
+> value.
 
-For more information on how to configure Role-Based Access Control with Entra ID, see the
-[Configure role-based access control with Microsoft Entra ID for your Azure Cosmos DB account](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac)
+For more information on how to configure Role-Based Access Control with Entra ID,
+see the [Configure role-based access control with Microsoft Entra ID for your
+Azure Cosmos DB account](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac)
 page.
 
 ##### Database Operations allowed by Role-Based Access Control
 
-Only a subset of all the operations that can be performed on a Cosmos DB account are
-allowed by Role-Based Access Control. The following operations are allowed:
-This permission model covers only database operations that involve reading and writing data. It does not cover any kind of management operations on management resources, including:
+Only a subset of all the operations that can be performed on a Cosmos DB account
+are allowed by Role-Based Access Control. The following operations are allowed:
+This permission model covers only database operations that involve reading and
+writing data. It does not cover any kind of management operations on management
+resources, including:
 
 - Create/Replace/Delete Database
 - Create/Replace/Delete Container
@@ -234,19 +255,50 @@ This permission model covers only database operations that involve reading and w
 - Create/Replace/Delete/Read Triggers
 - Create/Replace/Delete/Read User Defined Functions
 
-For more information on this, please see the [Role-based access control (RBAC) with Azure Cosmos DB](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac#permission-model) page.
+For more information on this, please see the [Role-based access control (RBAC)
+with Azure Cosmos DB](https://learn.microsoft.com/en-us/azure/cosmos-db/how-to-setup-rbac#permission-model)
+page.
+
+##### Create a Data Plane Role Assignment
+
+To create a data plane role assignment for a user, group or service principal, you
+can use the `New-AzCosmosDBSqlRoleAssignment` cmdlet from the _Az.CosmosDB_ module.
+This example is provided for completeness, but recommend reviewing the
+[Use data plane role-based access control with Azure Cosmos DB for NoSQL](https://learn.microsoft.com/azure/cosmos-db/nosql/how-to-grant-data-plane-access)
+for complete instructions on how to set up Role-Based Access Control.
+
+```powershell
+$cosmosDbRoleDefinitionIdReader = '00000000-0000-0000-0000-000000000001' # Reader
+$cosmosDbRoleDefinitionIdContributor = '00000000-0000-0000-0000-000000000002' # Contributor
+$accountName = 'MyAzureCosmosDB'
+$resourceGroupName = 'MyCosmosDbResourceGroup'
+$id = (Get-AzCosmosDBAccount -Name $accountName -ResourceGroupName $resourceGroupName).id
+# If not a user account, get the principal as appropriate
+$principalId = (Get-AzADUser -SignedIn).Id
+New-AzCosmosDBSqlRoleAssignment `
+    -AccountName $accountName `
+    -ResourceGroupName $resourceGroupName `
+    -RoleDefinitionId $cosmosDbRoleDefinitionIdContributor `
+    -Scope $id `
+    -PrincipalId $principalId
+```
+
+> [!NOTE]
+> The _Az.CosmosDB_ module is required to create a data plane role assignment but
+> is not deployed by default with this module. If possible, use Bicep or Terraform
+> to create the role assignment during deployment instead of using the _Az.CosmosDB_
+> module as this provides an idempotent way of creating the role assignment.
 
 #### Create a Context specifying the Key Manually
 
-> [!NOTE]
-> This method of authenticating to Cosmos DB is not recommended for
-> production use. It is recommended to use the _Entra ID Authorization Token_
-> method described above.
+> [!WARNING]
+> This method of authenticating to Cosmos DB is not recommended for production use.
+> It is recommended to use the _Entra ID Authorization Token_ method described above.
 
 First convert your key into a secure string:
 
 ```powershell
-$primaryKey = ConvertTo-SecureString -String 'GFJqJesi2Rq910E0G7P4WoZkzowzbj23Sm9DUWFX0l0P8o16mYyuaZBN00Nbtj9F1QQnumzZKSGZwknXGERrlA==' -AsPlainText -Force
+$primaryKey = ConvertTo-SecureString -String '<...EXAMPLE KEY... ==>' -AsPlainText -Force
 ```
 
 Use the key secure string, Azure Cosmos DB account name and database to
@@ -258,10 +310,9 @@ $cosmosDbContext = New-CosmosDbContext -Account MyAzureCosmosDB -Database MyData
 
 #### Use CosmosDB Module to Retrieve Key from Azure Management Portal
 
-> [!NOTE]
-> This method of authenticating to Cosmos DB is not recommended for
-> production use. It is recommended to use the _Entra ID Authorization Token_
-> method described above.
+> [!WARNING]
+> This method of authenticating to Cosmos DB is not recommended for production use.
+> It is recommended to use the _Entra ID Authorization Token_ method described above.
 
 To create a context object so that the _CosmosDB PowerShell module_
 retrieves the primary or secondary key from the Azure Management
@@ -1292,7 +1343,6 @@ on the following systems:
   - Windows Server 2022: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
   - Windows Server 2025: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
 - Linux (using PowerShell 7.x):
-  - Ubuntu 20.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
   - Ubuntu 22.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
   - Ubuntu 24.04: Using [Azure Pipelines](https://dev.azure.com/dscottraynsford/GitHub/_build?definitionId=4).
 - macOS (using PowerShell 7.x):
